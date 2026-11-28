@@ -17,7 +17,7 @@ export function normalizeProduct(p) {
     price: Number(p.price),
     compare_at_price: p.compare_at_price != null ? Number(p.compare_at_price) : null,
     pix_price: Math.round(Number(p.price) * 95) / 100,
-    images: (p.images || []).map(u => ({ image: u })),
+    images: (p.images || []).map(u => ({ image: u.startsWith('/') ? import.meta.env.BASE_URL + u.slice(1) : u })),
     brand_name: p.brand?.name || '',
     category_name: p.category?.name || '',
     compatibilities: (p.compatibilities || []).map(c => {
