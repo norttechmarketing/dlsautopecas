@@ -1,0 +1,234 @@
+<template>
+  <div class="home">
+    <!-- Banners promocionais -->
+    <section class="bn" @mouseenter="pause = true" @mouseleave="pause = false" aria-roledescription="carrossel" aria-label="Promoções">
+      <div class="bn-track" :style="`transform:translateX(${-cur * 100}%)`" @touchstart.passive="ts = $event.touches[0].clientX" @touchend.passive="swipe($event.changedTouches[0].clientX)">
+        <!-- banners cadastrados no painel (imagem) -->
+        <RouterLink v-for="b in dbBanners" :key="'db' + b.id" :to="b.link || '/catalogo'" class="bn-slide img" :aria-label="b.title">
+          <picture><source v-if="b.image_mobile" media="(max-width:700px)" :srcset="b.image_mobile"><img :src="b.image_desktop" :alt="b.title"></picture>
+        </RouterLink>
+        <!-- banners padrão da loja -->
+        <RouterLink v-for="(b, i) in dbBanners.length ? [] : promos" :key="i" :to="b.to" class="bn-slide promo" :class="b.tone" :style="b.bg ? `background-image:url(${b.bg})` : ''">
+          <div class="wrap bn-in">
+            <div class="bn-tx">
+              <span class="bn-tag">{{ b.tag }}</span>
+              <h2 :class="{ h1: i === 0 }"><span>{{ b.l1 }}</span><b>{{ b.l2 }}</b></h2>
+              <p>{{ b.text }}</p>
+              <span class="bn-cta">{{ b.cta }} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+            </div>
+            <div v-if="b.s2" class="bn-seal" aria-hidden="true"><small>{{ b.s1 }}</small><strong>{{ b.s2 }}</strong><em>{{ b.s3 }}</em></div>
+            <div class="bn-art" aria-hidden="true" v-html="b.art"></div>
+          </div>
+        </RouterLink>
+      </div>
+      <button class="bn-arr l" aria-label="Banner anterior" @click="go(cur - 1)">‹</button>
+      <button class="bn-arr r" aria-label="Próximo banner" @click="go(cur + 1)">›</button>
+      <div class="bn-dots"><button v-for="n in total" :key="n" :class="{ on: n - 1 === cur }" :aria-label="`Banner ${n}`" @click="go(n - 1)"><i :style="n - 1 === cur && !pause ? `animation-duration:${DUR}ms` : ''"></i></button></div>
+    </section>
+
+    <!-- Busca por veículo -->
+    <section class="wrap">
+      <form class="finder box" @submit.prevent="find">
+        <div class="fd-t"><b>Encontre a peça certa</b><small>pela montadora, categoria ou código</small></div>
+        <div class="field"><label for="fmk">Montadora</label><select id="fmk" v-model="fMaker"><option value="">Todas</option><option v-for="m in makers" :key="m">{{ m }}</option></select></div>
+        <div class="field"><label for="fct">Categoria</label><select id="fct" v-model="fCat"><option value="">Todas</option><option v-for="c in cats" :key="c.slug" :value="c.slug">{{ c.name }}</option></select></div>
+        <div class="field grow"><label for="fq">Código OEM ou nome</label><input id="fq" v-model="fQ" placeholder="Ex.: bico injetor, 0445120002"></div>
+        <button class="btn btn-primary" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Buscar</button>
+      </form>
+    </section>
+
+    <!-- Benefícios -->
+    <section class="perks wrap">
+      <div v-for="b in perks" :key="b.t" class="perk"><span v-html="b.i"></span><div><strong>{{ b.t }}</strong><small>{{ b.d }}</small></div></div>
+    </section>
+
+    <!-- Categorias -->
+    <section class="sec wrap">
+      <div class="sec-h"><div><h2>Compre por categoria</h2><p>Peças para a linha diesel pesada</p></div><RouterLink to="/catalogo">Ver todas</RouterLink></div>
+      <div class="cats">
+        <RouterLink v-for="c in cats" :key="c.slug" :to="{ path: '/catalogo', query: { category: c.slug } }" class="cat">
+          <span class="cat-ic" v-html="ICONS[c.icon] || ICONS.gear"></span><b>{{ c.name }}</b>
+        </RouterLink>
+      </div>
+    </section>
+
+    <!-- Ofertas -->
+    <section class="sec deals">
+      <div class="wrap">
+        <div class="sec-h"><div><h2><span class="flash">⚡</span> Ofertas em destaque</h2><p>Peças revisadas com o melhor custo-benefício</p></div><RouterLink :to="{ path: '/catalogo', query: { sort: 'relevance' } }">Ver todas as ofertas</RouterLink></div>
+        <div class="rail" ref="rail">
+          <template v-if="loading"><div v-for="n in 5" :key="n" class="skel rail-sk"></div></template>
+          <ProductCard v-for="p in featured" v-else :key="p.id" :product="p" />
+        </div>
+        <div class="rail-nav" v-if="featured.length > 4"><button aria-label="Anterior" @click="scroll(-1)">‹</button><button aria-label="Próximo" @click="scroll(1)">›</button></div>
+      </div>
+    </section>
+
+    <!-- Faixa de confiança -->
+    <section class="trust wrap">
+      <div class="trust-in">
+        <div><span class="chip">Por que comprar na DLS</span><h2>Peça usada com procedência, nota fiscal e garantia.</h2>
+          <p>Cada peça é conferida antes do envio, sai com nota fiscal e lacre de segurança, e tem {{ STORE.warrantyMonths }} meses de garantia.</p></div>
+        <ul><li v-for="t in trust" :key="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 13l4 4L19 7"/></svg>{{ t }}</li></ul>
+      </div>
+    </section>
+
+    <!-- Novidades -->
+    <section class="sec wrap">
+      <div class="sec-h"><div><h2>Chegaram agora</h2><p>As últimas peças adicionadas ao estoque</p></div><RouterLink :to="{ path: '/catalogo', query: { sort: 'newest' } }">Ver catálogo</RouterLink></div>
+      <div class="grid-p">
+        <template v-if="loading"><div v-for="n in 8" :key="n" class="skel" style="aspect-ratio:.62"></div></template>
+        <ProductCard v-for="p in latest" v-else :key="p.id" :product="p" />
+      </div>
+      <div v-if="!loading && !latest.length" class="empty"><h3>Catálogo em atualização</h3><p>Em breve novas peças por aqui.</p></div>
+    </section>
+
+    <!-- Atendimento -->
+    <section class="help wrap">
+      <div class="help-in">
+        <div><h2>Não achou a peça?</h2><p>Nossa equipe procura no estoque e te responde com preço e disponibilidade.</p></div>
+        <a v-if="wa" :href="wa" target="_blank" rel="noopener" class="btn btn-wa"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg>Falar no WhatsApp</a>
+        <RouterLink v-else to="/catalogo" class="btn btn-buy">Ver catálogo completo</RouterLink>
+      </div>
+    </section>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { useRouter } from 'vue-router'
+import ProductCard from '../../components/storefront/ProductCard.vue'
+import { listProducts, listCategories, listBanners } from '../../services/supabase'
+import { STORE, waLink } from '../../lib/store'
+import bannerCapo from '../../assets/banner-capo.webp'
+import bannerDif from '../../assets/banner-diferencial.webp'
+import bannerPick from '../../assets/banner-pickup.webp'
+
+const router = useRouter()
+const loading = ref(true), featured = ref([]), latest = ref([]), cats = ref([]), rail = ref(null)
+const fMaker = ref(''), fCat = ref(''), fQ = ref('')
+const wa = waLink('Olá! Vim pelo site e estou procurando uma peça.')
+const makers = ['Mercedes-Benz', 'Volvo', 'Scania', 'Volkswagen', 'Iveco', 'Ford', 'DAF']
+
+const I = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`
+const ICONS = {
+  engine: I('<path d="M4 10h3l2-3h6l2 3h3v6h-3l-2 2H9l-2-2H4z"/><path d="M8 4h8"/>'),
+  fuel: I('<path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z"/>'),
+  turbo: I('<circle cx="12" cy="12" r="8"/><path d="M12 4c2 3 2 5 0 8s-2 5 0 8M4 12c3-2 5-2 8 0s5 2 8 0"/>'),
+  gear: I('<circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>'),
+  spring: I('<path d="M7 3h10M7 21h10M7 6l10 2-10 2 10 2-10 2 10 2-10 2"/>'),
+  brake: I('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M17 5a9 9 0 0 1 2 4"/>'),
+  bolt: I('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'),
+  drop: I('<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/><path d="M9 15a3 3 0 0 0 3 3"/>')
+}
+const perks = [
+  { t: `${Math.round(STORE.pixDiscount * 100)}% de desconto`, d: 'no PIX ou depósito', i: I('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/>') },
+  { t: `Garantia de ${STORE.warrantyMonths} meses`, d: 'com lacre de segurança', i: I('<path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6z"/><path d="m9 12 2 2 4-4"/>') },
+  { t: 'Nota fiscal', d: 'em todas as peças', i: I('<path d="M7 3h10v18l-3-2-2 2-2-2-3 2z"/><path d="M10 8h4M10 12h4"/>') },
+  { t: 'Embalagem reforçada', d: 'envio para todo o Brasil', i: I('<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>') }
+]
+const trust = ['Peças conferidas antes do envio', 'Nota fiscal em todos os pedidos', 'Lacre de segurança e garantia', 'Atendimento especializado em diesel']
+const ART = d => `<svg viewBox="0 0 300 300" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`
+const promos = [
+  { tone: 'photo', bg: bannerCapo, tag: 'Peças originais usadas', l1: 'Lataria e peças', l2: 'com procedência', text: 'Peças conferidas, com nota fiscal e garantia de 3 meses. Envio para todo o Brasil.', cta: 'Ver catálogo', to: '/catalogo', s1: '', s2: '', s3: '', art: '' },
+  { tone: 'pd', bg: bannerDif, tag: 'Ofertas da semana', l1: 'Peças diesel', l2: 'com preço de verdade', text: 'Seleção de peças revisadas com o melhor custo-benefício da linha pesada.', cta: 'Ver ofertas', to: '/catalogo?sort=relevance', s1: 'Pagando no PIX', s2: `${Math.round(STORE.pixDiscount * 100)}%`, s3: 'OFF', art: ART('<circle cx="150" cy="150" r="88"/><circle cx="150" cy="150" r="30"/><path d="M150 40v34M150 226v34M40 150h34M226 150h34M72 72l24 24M204 204l24 24M72 228l24-24M204 96l24-24"/>') },
+  { tone: 'pd', bg: bannerPick, tag: 'Pague no PIX', l1: `${Math.round(STORE.pixDiscount * 100)}% de desconto`, l2: 'em todo o site', text: 'Desconto à vista no PIX ou depósito, em qualquer peça e sem valor mínimo.', cta: 'Aproveitar agora', to: '/catalogo', s1: 'Desconto', s2: `${Math.round(STORE.pixDiscount * 100)}%`, s3: 'NO PIX', art: ART('<path d="M150 50 50 150l100 100 100-100z"/><path d="m110 150 40-40 40 40-40 40z"/>') }
+]
+const dbBanners = ref([])
+const total = computed(() => dbBanners.value.length || promos.length)
+const DUR = 5500, cur = ref(0), pause = ref(false); let t, ts = 0
+const go = i => { cur.value = (i + total.value) % total.value }
+const swipe = x => { if (Math.abs(x - ts) > 40) go(cur.value + (x < ts ? 1 : -1)) }
+const scroll = d => rail.value?.scrollBy({ left: d * rail.value.clientWidth * 0.8, behavior: 'smooth' })
+const find = () => router.push({ path: '/catalogo', query: Object.fromEntries(Object.entries({ maker: fMaker.value, category: fCat.value, search: fQ.value.trim() }).filter(([, v]) => v)) })
+
+onMounted(async () => {
+  t = setInterval(() => { if (!pause.value && !document.hidden) go(cur.value + 1) }, DUR)
+  try {
+    const [f, l, c, bn] = await Promise.all([listProducts({ featured: 1 }), listProducts({ sort: 'newest' }), listCategories(), listBanners()])
+    dbBanners.value = bn
+    featured.value = f.results; latest.value = l.results.slice(0, 8); cats.value = c
+  } catch (e) { console.error(e) } finally { loading.value = false }
+})
+onBeforeUnmount(() => clearInterval(t))
+</script>
+
+<style scoped>
+.bn{position:relative;overflow:hidden;background:#06140c}
+.bn-track{display:flex;transition:transform .8s var(--ease);will-change:transform}
+.bn-slide{flex:0 0 100%;display:block;text-decoration:none;position:relative;overflow:hidden}
+.bn-slide.img img{display:block;width:100%;height:auto;aspect-ratio:1920/520;object-fit:cover}
+.promo{height:clamp(300px,30vw,420px)}
+.promo.g{background:radial-gradient(70% 140% at 85% 30%,#00d672 0,#00a859 35%,#00602f 75%,#003a1d 100%);color:#fff}
+.promo.y{background:radial-gradient(70% 140% at 85% 30%,#fff0a0 0,#ffd31a 35%,#ffb800 80%);color:#1a1200}
+.promo.d{background:radial-gradient(70% 140% at 85% 30%,#1d4d33 0,#0d2418 50%,#050b07 100%);color:#fff}
+.promo.r{background:radial-gradient(70% 140% at 85% 30%,#2a2f36 0,#15181c 60%,#08090a 100%);color:#fff}
+.promo.photo{background:#e4e3e3 center right/cover no-repeat;color:#0f1720}.promo.photo::before{display:none}.promo.photo .bn-in{grid-template-columns:1fr}.promo.photo .bn-cta{background:var(--g);color:#fff}.promo.photo .bn-tx p{opacity:.75}
+.promo.pd{background:#141821 center right/cover no-repeat;color:#fff}.promo.pd::before{display:none}.promo.pd .bn-in{grid-template-columns:1fr auto 1fr}.promo.pd .bn-cta{background:var(--y);color:#1a1200}.promo.pd .bn-art{display:none}
+.promo::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,transparent 0 46px,rgba(255,255,255,.05) 46px 92px);pointer-events:none}
+.bn-in{position:relative;height:100%;display:grid;grid-template-columns:1.25fr auto .8fr;align-items:center;gap:30px}
+.bn-tx{position:relative;z-index:2}
+.bn-tag{display:inline-block;padding:7px 14px;border-radius:8px;background:var(--y);color:#1a1200;font-size:.78rem;font-weight:900;letter-spacing:.1em;text-transform:uppercase;transform:skew(-8deg)}
+.promo.y .bn-tag{background:#0f1720;color:#fff}
+.bn-tx h2{margin:16px 0 10px;line-height:.98;letter-spacing:-.035em;font-weight:900;text-transform:uppercase}
+.bn-tx h2 span{display:block;font-size:clamp(1.9rem,4.2vw,3.8rem)}
+.bn-tx h2 b{display:block;font-size:clamp(1.3rem,2.6vw,2.3rem);font-weight:800;opacity:.92}
+.bn-tx p{max-width:44ch;opacity:.85;font-size:clamp(.9rem,1.2vw,1.05rem)}
+.bn-cta{display:inline-flex;align-items:center;gap:10px;margin-top:20px;height:50px;padding:0 24px;border-radius:12px;background:#fff;color:#0f1720;font-weight:800;box-shadow:0 14px 30px -12px rgba(0,0,0,.5);transition:transform .3s var(--ease)}
+.promo.y .bn-cta{background:#0f1720;color:#fff}
+.bn-cta svg{width:18px;height:18px}
+.bn-slide:hover .bn-cta{transform:translateX(4px)}
+.bn-seal{position:relative;z-index:2;display:grid;place-items:center;align-content:center;width:clamp(150px,15vw,210px);aspect-ratio:1;border-radius:50%;background:var(--red);color:#fff;text-align:center;box-shadow:0 0 0 10px rgba(255,255,255,.12),0 30px 60px -20px rgba(0,0,0,.6);transform:rotate(-10deg);animation:seal 3s ease-in-out infinite}
+.promo.y .bn-seal{background:#0f1720}
+.bn-seal small{font-size:.8rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;opacity:.9}
+.bn-seal strong{font-size:clamp(2.8rem,5vw,4.4rem);font-weight:900;line-height:.9;letter-spacing:-.04em}
+.bn-seal em{font-style:normal;font-weight:900;font-size:1rem;letter-spacing:.12em}
+@keyframes seal{50%{transform:rotate(-6deg) scale(1.05)}}
+.bn-art{justify-self:end;width:min(300px,100%);opacity:.22}
+.bn-art :deep(svg){width:100%;height:auto}
+.bn-arr{position:absolute;top:50%;transform:translateY(-50%);width:46px;height:46px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#0f1720;font-size:1.6rem;cursor:pointer;box-shadow:0 8px 20px -6px rgba(0,0,0,.4);opacity:0;transition:opacity .3s}
+.bn:hover .bn-arr{opacity:1}.bn-arr.l{left:18px}.bn-arr.r{right:18px}
+.bn-dots{position:absolute;left:0;right:0;bottom:16px;display:flex;justify-content:center;gap:8px}
+.bn-dots button{width:34px;height:5px;border:0;border-radius:4px;background:rgba(255,255,255,.4);cursor:pointer;overflow:hidden;padding:0}
+.bn-dots i{display:block;height:100%;width:0;background:#fff}
+.bn-dots button.on i{animation:fill linear forwards;width:0}
+.bn-dots button.on{background:rgba(255,255,255,.55)}
+@keyframes fill{to{width:100%}}
+.finder{position:relative;z-index:3;display:grid;grid-template-columns:auto 1fr 1fr 1.4fr auto;gap:14px;align-items:end;padding:18px 20px;margin-top:-34px}
+.fd-t{display:flex;flex-direction:column;align-self:center;padding-right:6px}
+.fd-t b{font-size:1.05rem;color:var(--ink);font-weight:800}.fd-t small{color:var(--ink-2);font-size:.8rem}
+.perks{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:22px}
+.perk{display:flex;align-items:center;gap:13px;padding:16px 18px;background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+.perk span{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--g-bg);color:var(--g-d);flex:none}
+.perk span :deep(svg){width:23px;height:23px}
+.perk strong{display:block;font-size:.92rem;color:var(--ink)}.perk small{color:var(--ink-2);font-size:.8rem}
+.cats{display:grid;grid-template-columns:repeat(8,1fr);gap:12px}
+.cat{display:flex;flex-direction:column;align-items:center;gap:10px;padding:20px 8px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);text-decoration:none;color:var(--ink);text-align:center;transition:transform .3s var(--ease),border-color .3s,box-shadow .3s}
+.cat:hover{transform:translateY(-4px);border-color:var(--g);box-shadow:var(--sh-h)}
+.cat-ic{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:var(--g-bg);color:var(--g-d);transition:background .3s,color .3s}
+.cat:hover .cat-ic{background:var(--g);color:#fff}
+.cat-ic :deep(svg){width:28px;height:28px}
+.cat b{font-size:.82rem;font-weight:700;line-height:1.25}
+.deals{background:linear-gradient(180deg,transparent,rgba(0,168,89,.06) 30%,rgba(0,168,89,.06) 70%,transparent)}
+.flash{display:inline-block;animation:fl 1.6s infinite}@keyframes fl{50%{transform:scale(1.2)}}
+.rail{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 4*18px)/5);gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:4px 2px 14px}
+.rail::-webkit-scrollbar{display:none}
+.rail>*{scroll-snap-align:start}
+.rail-sk{aspect-ratio:.62}
+.rail-nav{display:flex;justify-content:flex-end;gap:8px}
+.rail-nav button{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:1.4rem;cursor:pointer;transition:background .2s}
+.rail-nav button:hover{background:var(--g);color:#fff;border-color:var(--g)}
+.trust{margin:14px auto}
+.trust-in{display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:center;padding:44px 48px;border-radius:var(--r-lg);background:radial-gradient(100% 140% at 0 0,#0a2e1b,#06140c);color:#fff}
+.trust h2{font-size:clamp(1.5rem,2.6vw,2.2rem);font-weight:800;letter-spacing:-.02em;margin:14px 0 10px;line-height:1.1}
+.trust p{opacity:.75}
+.trust .chip{background:rgba(0,168,89,.2);color:#7dffb7}
+.trust ul{list-style:none;display:grid;gap:12px}
+.trust li{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);font-weight:600}
+.trust li svg{width:20px;height:20px;color:#2ee88a;flex:none}
+.help{margin:20px auto 60px}
+.help-in{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:30px 36px;border-radius:var(--r-lg);background:var(--card);border:1px solid var(--line)}
+.help h2{font-size:1.4rem;font-weight:800;color:var(--ink)}.help p{color:var(--ink-2)}
+@media (max-width:1100px){.finder{grid-template-columns:1fr 1fr}.fd-t,.finder .grow{grid-column:1/-1}.bn-art{display:none}.bn-in{grid-template-columns:1fr auto}.cats{grid-template-columns:repeat(4,1fr)}.rail{grid-auto-columns:calc((100% - 2*18px)/3)}.perks{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:700px){.promo.pd .bn-in{grid-template-columns:1fr}.promo.pd{background-position:78% center;box-shadow:inset 0 0 0 2000px rgba(10,12,16,.45)}.promo.photo{background-position:72% center;box-shadow:inset 0 0 0 2000px rgba(236,236,236,.5)}.promo{height:auto;padding:34px 0 54px}.bn-in{grid-template-columns:1fr}.bn-seal{position:absolute;right:8px;top:-8px;width:104px}.bn-seal strong{font-size:2.2rem}.bn-seal small,.bn-seal em{font-size:.62rem}.bn-tx h2 span{max-width:9ch}.bn-arr{display:none}.finder{grid-template-columns:1fr;margin-top:-24px}.finder .btn{width:100%}.cats{grid-template-columns:repeat(4,1fr);gap:8px}.cat{padding:14px 4px}.cat-ic{width:46px;height:46px}.cat b{font-size:.7rem}.rail{grid-auto-columns:72%}.trust-in{grid-template-columns:1fr;padding:30px 22px;gap:22px}.help-in{flex-direction:column;align-items:flex-start;padding:24px}.perk{padding:12px}.perk span{width:38px;height:38px}}
+</style>

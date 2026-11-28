@@ -1,0 +1,159 @@
+<template>
+  <div class="wrap co">
+    <!-- Pedido concluído -->
+    <section v-if="done" class="done box">
+      <div class="ok-ic">✓</div>
+      <h1>Pedido recebido!</h1>
+      <p>Número do pedido: <b>#{{ done.code }}</b></p>
+      <p class="muted">Guarde este número. {{ payText }}</p>
+      <div class="done-tot">Total: <strong>{{ brl(done.total) }}</strong></div>
+      <div class="done-act">
+        <a v-if="doneWa" :href="doneWa" target="_blank" rel="noopener" class="btn btn-wa">Enviar comprovante no WhatsApp</a>
+        <RouterLink to="/catalogo" class="btn btn-ghost">Continuar comprando</RouterLink>
+      </div>
+    </section>
+
+    <template v-else>
+      <ol class="steps"><li class="on">Carrinho</li><li class="on">Dados e entrega</li><li>Confirmação</li></ol>
+      <div class="co-grid">
+        <form class="co-form" @submit.prevent="submit" novalidate>
+          <section class="box blk">
+            <h2><span>1</span>Seus dados</h2>
+            <div class="g2">
+              <div class="field full"><label for="nm">Nome completo</label><input id="nm" v-model.trim="f.name" autocomplete="name" required></div>
+              <div class="field"><label for="em">E-mail</label><input id="em" v-model.trim="f.email" type="email" autocomplete="email" required></div>
+              <div class="field"><label for="ph">Celular / WhatsApp</label><input id="ph" v-model="f.phone" inputmode="tel" autocomplete="tel" placeholder="(00) 00000-0000" @input="f.phone = maskPhone(f.phone)" required></div>
+              <div class="field full"><label for="doc">CPF ou CNPJ</label><input id="doc" v-model="f.doc" inputmode="numeric" @input="f.doc = maskDoc(f.doc)" required><small>Usado para a emissão da nota fiscal.</small></div>
+            </div>
+          </section>
+
+          <section class="box blk">
+            <h2><span>2</span>Endereço de entrega</h2>
+            <div class="g2">
+              <div class="field"><label for="cep">CEP</label><input id="cep" v-model="a.cep" inputmode="numeric" maxlength="9" autocomplete="postal-code" @input="onCep" required><small v-if="cepMsg">{{ cepMsg }}</small></div>
+              <div class="field"><label for="uf">Estado</label><input id="uf" v-model="a.state" maxlength="2" required></div>
+              <div class="field full"><label for="st">Rua</label><input id="st" v-model="a.street" autocomplete="address-line1" required></div>
+              <div class="field"><label for="nu">Número</label><input id="nu" ref="numEl" v-model="a.number" required></div>
+              <div class="field"><label for="cp">Complemento</label><input id="cp" v-model="a.complement"></div>
+              <div class="field"><label for="nb">Bairro</label><input id="nb" v-model="a.district" required></div>
+              <div class="field"><label for="ct">Cidade</label><input id="ct" v-model="a.city" required></div>
+            </div>
+          </section>
+
+          <section class="box blk">
+            <h2><span>3</span>Pagamento</h2>
+            <div class="pays">
+              <label v-for="m in methods" :key="m.k" class="pay" :class="{ on: pay === m.k }">
+                <input type="radio" name="pay" :value="m.k" v-model="pay">
+                <span class="pay-ic" v-html="m.i"></span>
+                <span><b>{{ m.t }}</b><small>{{ m.d }}</small></span>
+                <strong>{{ brl(m.k === 'pix' || m.k === 'deposito' ? pix(cart.cartTotal) : cart.cartTotal) }}</strong>
+              </label>
+            </div>
+          </section>
+
+          <p v-if="err" class="err" role="alert">{{ err }}</p>
+          <button class="btn btn-buy big" :disabled="orders.loading">{{ orders.loading ? 'Enviando pedido...' : 'Confirmar pedido' }}</button>
+          <p class="legal">Ao confirmar, você concorda com as condições de venda. O frete é informado pela nossa equipe antes do pagamento.</p>
+        </form>
+
+        <aside class="box co-sum">
+          <h2>Seu pedido</h2>
+          <ul><li v-for="it in cart.items" :key="it.id"><span class="q">{{ it.quantity }}×</span><span class="n">{{ it.name }}</span><span>{{ brl(it.price * it.quantity) }}</span></li></ul>
+          <div class="row"><span>Subtotal</span><span>{{ brl(cart.cartTotal) }}</span></div>
+          <div v-if="disc" class="row g"><span>Desconto {{ pay === 'pix' ? 'PIX' : 'depósito' }}</span><span>− {{ brl(disc) }}</span></div>
+          <div class="row"><span>Frete</span><span>A combinar</span></div>
+          <div class="tot"><span>Total</span><strong>{{ brl(cart.cartTotal - disc) }}</strong></div>
+          <p class="safe">🔒 Seus dados são protegidos e usados só para este pedido.</p>
+        </aside>
+      </div>
+    </template>
+  </div>
+</template>
+
+<script setup>
+import { reactive, ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { useCartStore } from '../../stores/cartStore'
+import { useOrderStore } from '../../stores/orderStore'
+import { useAuthStore } from '../../stores/authStore'
+import { STORE, brl, pix, waLink } from '../../lib/store'
+
+const router = useRouter(), cart = useCartStore(), orders = useOrderStore(), auth = useAuthStore()
+const f = reactive({ name: '', email: '', phone: '', doc: '' })
+const a = reactive({ cep: '', street: '', number: '', complement: '', district: '', city: '', state: '' })
+const pay = ref('pix'), err = ref(''), cepMsg = ref(''), done = ref(null), numEl = ref(null)
+const I = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">${d}</svg>`
+const methods = [
+  { k: 'pix', t: 'PIX', d: `${Math.round(STORE.pixDiscount * 100)}% de desconto · aprovação imediata`, i: I('<path d="M12 3 3 12l9 9 9-9z"/><path d="m8 12 4-4 4 4-4 4z"/>') },
+  { k: 'deposito', t: 'Depósito bancário', d: `${Math.round(STORE.pixDiscount * 100)}% de desconto`, i: I('<path d="M3 10 12 4l9 6M5 10v8M19 10v8M9 10v8M15 10v8M3 20h18"/>') },
+  { k: 'cartao', t: 'Cartão de crédito', d: 'Link de pagamento enviado pela equipe', i: I('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/>') },
+  { k: 'boleto', t: 'Boleto', d: 'Enviado após a confirmação', i: I('<path d="M4 5v14M7 5v14M10 5v14M14 5v14M16 5v14M20 5v14"/>') }
+]
+const disc = computed(() => (pay.value === 'pix' || pay.value === 'deposito') ? Math.round((cart.cartTotal - pix(cart.cartTotal)) * 100) / 100 : 0)
+const payText = computed(() => ({ pix: 'Nossa equipe envia a chave PIX com o valor do frete.', deposito: 'Nossa equipe envia os dados bancários com o valor do frete.', cartao: 'Nossa equipe envia o link de pagamento com o frete.', boleto: 'Nossa equipe envia o boleto com o frete.' })[pay.value])
+const doneWa = computed(() => done.value && waLink(`Olá! Fiz o pedido #${done.value.code} no site (${brl(done.value.total)}).`))
+const maskPhone = v => v.replace(/\D/g, '').slice(0, 11).replace(/^(\d{2})(\d)/, '($1) $2').replace(/(\d{5})(\d{1,4})$/, '$1-$2')
+const maskDoc = v => { const d = v.replace(/\D/g, '').slice(0, 14); return d.length <= 11 ? d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2') : d.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2') }
+const onCep = async () => {
+  a.cep = a.cep.replace(/\D/g, '').slice(0, 8).replace(/^(\d{5})(\d)/, '$1-$2'); cepMsg.value = ''
+  if (a.cep.length !== 9) return
+  cepMsg.value = 'Buscando endereço...'
+  try {
+    const r = await fetch(`https://viacep.com.br/ws/${a.cep.replace('-', '')}/json/`).then(r => r.json())
+    if (r.erro) { cepMsg.value = 'CEP não encontrado. Preencha o endereço manualmente.'; return }
+    Object.assign(a, { street: r.logradouro || a.street, district: r.bairro || a.district, city: r.localidade, state: r.uf }); cepMsg.value = ''; numEl.value?.focus()
+  } catch { cepMsg.value = 'Não foi possível buscar o CEP. Preencha manualmente.' }
+}
+const valid = () => {
+  const dg = f.doc.replace(/\D/g, '').length
+  if (!f.name || !/^\S+@\S+\.\S+$/.test(f.email) || f.phone.replace(/\D/g, '').length < 10) return 'Confira nome, e-mail e celular.'
+  if (dg !== 11 && dg !== 14) return 'Informe um CPF ou CNPJ válido.'
+  if (a.cep.length !== 9 || !a.street || !a.number || !a.district || !a.city || a.state.length !== 2) return 'Complete o endereço de entrega.'
+  return ''
+}
+const submit = async () => {
+  err.value = valid(); if (err.value) return
+  const ok = await orders.createOrder({ customer: { name: f.name, email: f.email, phone: f.phone, doc: f.doc }, address: { ...a }, items: cart.items.map(i => ({ product_id: i.id, quantity: i.quantity })), payment_method: pay.value })
+  if (ok) { done.value = orders.lastOrder; scrollTo({ top: 0, behavior: 'smooth' }) } else err.value = orders.error
+}
+onMounted(() => { if (!cart.items.length) router.replace('/carrinho'); if (auth.user) { f.name = auth.user.full_name || ''; f.email = auth.user.email || '' } })
+</script>
+
+<style scoped>
+.co{padding:26px 20px 70px}
+.steps{display:flex;gap:10px;list-style:none;margin-bottom:22px;counter-reset:s}
+.steps li{flex:1;padding:10px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);color:var(--ink-2);font-weight:700;font-size:.85rem;counter-increment:s}
+.steps li::before{content:counter(s) ". "}.steps li.on{border-color:var(--g);color:var(--g-d);background:var(--g-bg)}
+.co-grid{display:grid;grid-template-columns:1fr 380px;gap:24px;align-items:start}
+.co-form{display:grid;gap:16px}
+.blk{padding:22px}
+.blk h2{display:flex;align-items:center;gap:10px;font-size:1.1rem;font-weight:800;color:var(--ink);margin-bottom:16px}
+.blk h2 span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--g);color:#fff;font-size:.85rem}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.full{grid-column:1/-1}
+.pays{display:grid;gap:10px}
+.pay{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;padding:14px 16px;border:1.5px solid var(--line);border-radius:14px;cursor:pointer;transition:border-color .2s,background .2s}
+.pay input{position:absolute;opacity:0}
+.pay.on{border-color:var(--g);background:var(--g-bg)}
+.pay-ic{display:grid;place-items:center;width:42px;height:42px;border-radius:10px;background:var(--card);color:var(--g-d);border:1px solid var(--line)}
+.pay-ic :deep(svg){width:22px;height:22px}
+.pay b{display:block;color:var(--ink)}.pay small{color:var(--ink-2);font-size:.8rem}.pay strong{color:var(--ink)}
+.err{padding:12px 16px;border-radius:12px;background:#fde8e8;color:#9b1c1c;font-weight:600}
+.big{height:56px;font-size:1.05rem;width:100%}
+.legal{font-size:.8rem;color:var(--ink-2);text-align:center}
+.co-sum{position:sticky;top:120px;padding:22px;display:flex;flex-direction:column;gap:10px}
+.co-sum h2{font-size:1.1rem;font-weight:800;color:var(--ink)}
+.co-sum ul{list-style:none;display:grid;gap:10px;max-height:300px;overflow:auto;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.co-sum li{display:grid;grid-template-columns:auto 1fr auto;gap:8px;font-size:.88rem;color:var(--ink)}
+.co-sum .q{color:var(--g-d);font-weight:800}.co-sum .n{color:var(--ink-2)}
+.row{display:flex;justify-content:space-between;color:var(--ink-2);font-size:.92rem}.row.g{color:var(--g-d);font-weight:700}
+.tot{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:12px;color:var(--ink)}.tot strong{font-size:1.6rem;font-weight:800}
+.safe{font-size:.8rem;color:var(--ink-2)}
+.done{max-width:620px;margin:30px auto;padding:44px 34px;text-align:center}
+.ok-ic{width:76px;height:76px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;background:var(--g);color:#fff;font-size:2.2rem;font-weight:900;animation:pop .6s var(--ease)}
+@keyframes pop{from{transform:scale(.4);opacity:0}}
+.done h1{font-size:1.9rem;font-weight:800;color:var(--ink)}.done p{color:var(--ink);margin-top:8px}.muted{color:var(--ink-2)!important}
+.done-tot{margin:18px 0;color:var(--ink-2)}.done-tot strong{color:var(--ink);font-size:1.4rem}
+.done-act{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+@media (max-width:900px){.co-grid{grid-template-columns:1fr}.co-sum{position:static;order:-1}.g2{grid-template-columns:1fr}.steps li{font-size:.72rem;padding:8px}}
+</style>
