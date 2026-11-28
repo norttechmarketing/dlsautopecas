@@ -158,7 +158,7 @@ onBeforeUnmount(() => clearInterval(t))
 .bn-track{display:flex;transition:transform .8s var(--ease);will-change:transform}
 .bn-slide{flex:0 0 100%;display:block;text-decoration:none;position:relative;overflow:hidden}
 .bn-slide.img img{display:block;width:100%;height:auto;aspect-ratio:1920/520;object-fit:cover}
-.promo{height:clamp(300px,30vw,420px)}
+.promo{height:clamp(340px,33.4vw,640px)}
 .promo.g{background:radial-gradient(70% 140% at 85% 30%,#00d672 0,#00a859 35%,#00602f 75%,#003a1d 100%);color:#fff}
 .promo.y{background:radial-gradient(70% 140% at 85% 30%,#fff0a0 0,#ffd31a 35%,#ffb800 80%);color:#1a1200}
 .promo.d{background:radial-gradient(70% 140% at 85% 30%,#1d4d33 0,#0d2418 50%,#050b07 100%);color:#fff}

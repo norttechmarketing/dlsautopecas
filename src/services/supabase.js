@@ -1,10 +1,15 @@
 import { createClient } from '@supabase/supabase-js'
+import { DEMO } from '../lib/demo'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_KEY
 if (!url || !key) console.error('Configure VITE_SUPABASE_URL e VITE_SUPABASE_KEY no .env')
 
-export const supabase = createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true } })
+// Se o Supabase ficar inacessível (ex.: pré-visualização sem rede), cai rápido para os dados de demonstração
+let offline = false
+const netFetch = (u, o = {}) => offline ? Promise.reject(new TypeError('offline')) : fetch(u, { ...o, signal: o.signal || AbortSignal.timeout(8000) }).catch(e => { offline = true; throw e })
+const fast = q => offline ? Promise.reject(new Error('offline')) : Promise.race([q, new Promise((_, r) => { const t0 = Date.now(), iv = setInterval(() => { if (offline || Date.now() - t0 > 6000) { clearInterval(iv); offline = true; r(new Error('offline')) } }, 80) })])
+export const supabase = createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true }, global: { fetch: netFetch } })
 
 const PAGE = 12
 const SELECT = 'id, slug, name, sku, oem_code, description, condition, price, compare_at_price, stock, images, specs, compatibilities, featured, created_at, brand:brands(id, name), category:categories(id, name, slug)'
@@ -29,42 +34,61 @@ export function normalizeProduct(p) {
 
 export async function listProducts(params = {}) {
   const page = Math.max(1, Number(params.page) || 1)
+  if (offline) return demoList(params, page)
+  try { return await liveList(params, page) } catch { return demoList(params, page) }
+}
+async function liveList(params, page) {
   let q = supabase.from('products').select(SELECT, { count: 'exact' }).eq('active', true)
   if (params.search) q = q.textSearch('search', String(params.search).trim().split(/\s+/).map(w => w + ':*').join(' & '), { config: 'portuguese' })
-  if (params.category) q = q.in('category_id', await idsBySlug('categories', 'slug', params.category))
-  if (params.brand) q = q.in('brand_id', await idsBySlug('brands', 'name', params.brand))
+  if (params.category && !offline) q = q.in('category_id', await idsBySlug('categories', 'slug', params.category))
+  if (params.brand && !offline) q = q.in('brand_id', await idsBySlug('brands', 'name', params.brand))
   if (params.featured) q = q.eq('featured', true)
   if (params.maker) q = q.contains('compatibilities', [{ marca: params.maker }])
   const sort = { price_asc: ['price', true], price_desc: ['price', false], newest: ['created_at', false] }[params.sort] || ['featured', false]
   q = q.order(sort[0], { ascending: sort[1] }).order('id', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1)
-  const { data, count, error } = await q
-  if (error) throw error
+  let data, count, error
+  try { ({ data, count, error } = await fast(q)) } catch (e) { error = e }
+  if (error) return demoList(params, page)
   return { results: data.map(normalizeProduct), count: count || 0, pages: Math.max(1, Math.ceil((count || 0) / PAGE)) }
 }
 
 async function idsBySlug(table, col, csv) {
   const vals = String(csv).split(',').filter(Boolean)
-  const { data } = await supabase.from(table).select('id').in(col, vals)
+  const { data } = await fast(supabase.from(table).select('id').in(col, vals))
   return (data || []).map(r => r.id).concat(-1)
 }
 
 export async function getProduct(idOrSlug) {
   const col = /^\d+$/.test(String(idOrSlug)) ? 'id' : 'slug'
-  const { data, error } = await supabase.from('products').select(SELECT).eq(col, idOrSlug).maybeSingle()
-  if (error) throw error
-  return normalizeProduct(data)
+  try {
+    const { data, error } = await fast(supabase.from('products').select(SELECT).eq(col, idOrSlug).maybeSingle())
+    if (error) throw error
+    return normalizeProduct(data)
+  } catch { return normalizeProduct(DEMO.products.find(p => String(p[col]) === String(idOrSlug))) }
 }
 
 export async function listCategories() {
-  const { data } = await supabase.from('categories').select('id, name, slug, icon').order('sort')
-  return data || []
+  try { const { data, error } = await fast(supabase.from('categories').select('id, name, slug, icon').order('sort')); if (error) throw error; return data } catch { return DEMO.categories }
 }
 export async function listBrands() {
-  const { data } = await supabase.from('brands').select('id, name').order('name')
-  return data || []
+  try { const { data, error } = await fast(supabase.from('brands').select('id, name').order('name')); if (error) throw error; return data } catch { return DEMO.brands }
 }
 
 export async function listBanners() {
-  const { data } = await supabase.from('banners').select('id, title, image_desktop, image_mobile, link').order('sort')
-  return data || []
+  try { const { data } = await fast(supabase.from('banners').select('id, title, image_desktop, image_mobile, link').order('sort'))
+  return data || [] } catch { return [] }
+}
+
+function demoList(params, page) {
+  let r = DEMO.products.slice()
+  const csv = v => String(v || '').split(',').filter(Boolean)
+  if (params.featured) r = r.filter(p => p.featured)
+  if (params.category) r = r.filter(p => csv(params.category).includes(p.category.slug))
+  if (params.brand) r = r.filter(p => csv(params.brand).includes(p.brand.name))
+  if (params.maker) r = r.filter(p => p.compatibilities.some(c => c.marca === params.maker))
+  if (params.search) { const t = String(params.search).toLowerCase(); r = r.filter(p => (p.name + p.sku + p.oem_code + p.description).toLowerCase().includes(t)) }
+  if (params.sort === 'price_asc') r.sort((a, b) => a.price - b.price)
+  else if (params.sort === 'price_desc') r.sort((a, b) => b.price - a.price)
+  else if (params.sort === 'newest') r.sort((a, b) => b.created_at.localeCompare(a.created_at))
+  return { results: r.slice((page - 1) * PAGE, page * PAGE).map(normalizeProduct), count: r.length, pages: Math.max(1, Math.ceil(r.length / PAGE)) }
 }
