@@ -73,6 +73,8 @@
                 <strong>{{ brl(m.k === 'pix' || m.k === 'deposito' ? pix(cart.cartTotal) : cart.cartTotal) }}</strong>
               </label>
             </div>
+            <div v-if="pay === 'cartao'" class="field inst"><label for="inst">Parcelamento</label>
+              <select id="inst" v-model.number="parc"><option v-for="n in maxParc" :key="n" :value="n">{{ n }}x de {{ brl(Math.round(cart.cartTotal / n * 100) / 100) }} sem juros</option></select></div>
           </section>
 
           <p v-if="err" class="err" role="alert">{{ err }}</p>
@@ -100,7 +102,7 @@ import { useRouter } from 'vue-router'
 import { useCartStore } from '../../stores/cartStore'
 import { useOrderStore } from '../../stores/orderStore'
 import { useAuthStore } from '../../stores/authStore'
-import { STORE, brl, pix, waLink } from '../../lib/store'
+import { STORE, brl, pix, waLink, installments } from '../../lib/store'
 
 const router = useRouter(), cart = useCartStore(), orders = useOrderStore(), auth = useAuthStore()
 const f = reactive({ name: '', email: '', phone: '', doc: '' })
@@ -114,6 +116,8 @@ const methods = [
   { k: 'boleto', t: 'Boleto', d: 'Vencimento em 3 dias úteis', i: I('<path d="M4 5v14M7 5v14M10 5v14M14 5v14M16 5v14M20 5v14"/>') }
 ]
 const disc = computed(() => (pay.value === 'pix' || pay.value === 'deposito') ? Math.round((cart.cartTotal - pix(cart.cartTotal)) * 100) / 100 : 0)
+const parc = ref(1)
+const maxParc = computed(() => installments(cart.cartTotal).n)
 const payText = computed(() => ({ pix: 'O frete é combinado à parte com nossa equipe.', deposito: 'Nossa equipe envia os dados bancários e o valor do frete.', cartao: 'O frete é combinado à parte com nossa equipe.', boleto: 'O frete é combinado à parte com nossa equipe.' })[pay.value])
 const payInfo = computed(() => orders.payment)
 const copied = ref(false)
@@ -142,7 +146,7 @@ const valid = () => {
 }
 const submit = async () => {
   err.value = valid(); if (err.value) return
-  const ok = await orders.createOrder({ customer: { name: f.name, email: f.email, phone: f.phone, doc: f.doc }, address: { ...a }, items: cart.items.map(i => ({ product_id: i.id, quantity: i.quantity })), payment_method: pay.value })
+  const ok = await orders.createOrder({ customer: { name: f.name, email: f.email, phone: f.phone, doc: f.doc }, address: { ...a }, items: cart.items.map(i => ({ product_id: i.id, quantity: i.quantity })), payment_method: pay.value, installments: pay.value === 'cartao' ? parc.value : 1 })
   if (ok) { done.value = orders.lastOrder; scrollTo({ top: 0, behavior: 'smooth' }) } else err.value = orders.error
 }
 onMounted(() => { if (!cart.items.length) router.replace('/carrinho'); if (auth.user) { f.name = auth.user.full_name || ''; f.email = auth.user.email || '' } })
@@ -189,4 +193,5 @@ onMounted(() => { if (!cart.items.length) router.replace('/carrinho'); if (auth.
 .qr{border-radius:12px;border:1px solid var(--line);padding:8px;background:#fff}
 .copy{display:flex;gap:8px;width:100%}.copy input{flex:1;min-width:0;height:46px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;font:500 .8rem monospace;color:var(--ink);background:var(--card)}
 .small{font-size:.8rem}
+.inst{margin-top:14px;display:flex;flex-direction:column;gap:6px}
 </style>

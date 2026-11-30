@@ -20,16 +20,16 @@ export const useOrderStore = defineStore('order', {
         if (error) throw error
         this.lastOrder = { id: data[0].order_id, code: data[0].order_code, total: Number(data[0].order_total) }
         useCartStore().clearCart()
-        await this.fetchPayment(this.lastOrder.code)
+        await this.fetchPayment(this.lastOrder.code, orderData.installments)
         return true
       } catch (e) { this.error = /Estoque|incompletos|indisponível|Carrinho/.test(e.message || '') ? e.message : 'Erro ao processar o pedido. Verifique os dados e tente novamente.'; return false }
       finally { this.loading = false }
     },
     // gera/recupera a cobrança no Asaas (PIX, cartão ou boleto)
-    async fetchPayment(code) {
+    async fetchPayment(code, installments = 1) {
       this.payment = null; this.payError = null
       try {
-        const { data, error } = await supabase.functions.invoke('asaas-checkout', { body: { code } })
+        const { data, error } = await supabase.functions.invoke('asaas-checkout', { body: { code, installments } })
         if (error || data?.error) throw new Error(data?.error || error.message)
         this.payment = data
       } catch (e) { this.payError = 'Não foi possível gerar o pagamento agora. Nossa equipe entrará em contato.'; console.error(e) }

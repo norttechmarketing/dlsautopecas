@@ -12,6 +12,7 @@
       </div>
     </header>
 
+    <VehicleFinder v-if="!q.maker" class="cp-vf" />
     <div v-if="chips.length" class="chips">
       <button v-for="c in chips" :key="c.k + c.v" class="chip" @click="removeChip(c)">{{ c.label }} ✕</button>
       <button class="clear" @click="clear">Limpar tudo</button>
@@ -27,8 +28,8 @@
         <div class="f-sec"><h3>Categoria</h3>
           <label v-for="c in cats" :key="c.slug" class="opt"><input type="checkbox" :checked="has('category', c.slug)" @change="toggle('category', c.slug)"><span>{{ c.name }}</span></label></div>
         <div class="f-sec"><h3>Montadora do veículo</h3>
-          <label v-for="m in makers" :key="m" class="opt"><input type="radio" name="mk" :checked="q.maker === m" @change="set({ maker: m })"><span>{{ m }}</span></label>
-          <button v-if="q.maker" class="lnk" @click="set({ maker: '' })">Qualquer montadora</button></div>
+          <label v-for="m in makers" :key="m" class="opt"><input type="radio" name="mk" :checked="q.maker === m" @change="set({ maker: m, model: '', year: '' })"><span>{{ m }}</span></label>
+          <button v-if="q.maker" class="lnk" @click="set({ maker: '', model: '', year: '' })">Qualquer montadora</button></div>
         <div class="f-sec"><h3>Marca da peça</h3>
           <label v-for="b in brands" :key="b.name" class="opt"><input type="checkbox" :checked="has('brand', b.name)" @change="toggle('brand', b.name)"><span>{{ b.name }}</span></label></div>
         <button class="btn btn-primary f-apply" @click="drawer = false">Ver {{ store.totalItems }} peças</button>
@@ -38,7 +39,7 @@
       <section class="cp-list">
         <div v-if="store.loading" class="grid-p"><div v-for="n in 12" :key="n" class="skel" style="aspect-ratio:.62"></div></div>
         <div v-else-if="store.error" class="empty"><h3>Não foi possível carregar</h3><p>{{ store.error }}</p><button class="btn btn-primary" style="margin-top:16px" @click="load">Tentar de novo</button></div>
-        <div v-else-if="!store.products.length" class="empty"><h3>Nenhuma peça encontrada</h3><p>Tente remover algum filtro ou buscar por outro termo.</p><button class="btn btn-ghost" style="margin-top:16px" @click="clear">Limpar filtros</button></div>
+        <div v-else-if="!store.products.length" class="empty"><h3>Nenhuma peça encontrada</h3><p v-if="q.model">Ainda não temos peça cadastrada para esse veículo. Fale com a gente: muitas peças chegam sob encomenda.</p><p v-else>Tente remover algum filtro ou buscar por outro termo.</p><button class="btn btn-ghost" style="margin-top:16px" @click="clear">Limpar filtros</button></div>
         <div v-else class="grid-p"><ProductCard v-for="p in store.products" :key="p.id" :product="p" /></div>
         <nav v-if="store.totalPages > 1 && !store.loading" class="pager" aria-label="Páginas">
           <button :disabled="page <= 1" @click="set({ page: page - 1 }, true)">‹ Anterior</button>
@@ -53,6 +54,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import VehicleFinder from '../../components/storefront/VehicleFinder.vue'
 import ProductCard from '../../components/storefront/ProductCard.vue'
 import { useProductStore } from '../../stores/productStore'
 import { listCategories, listBrands } from '../../services/supabase'
@@ -74,15 +76,15 @@ const clear = () => { term.value = ''; router.push({ query: {} }) }
 const chips = computed(() => [
   ...list('category').map(v => ({ k: 'category', v, label: cats.value.find(c => c.slug === v)?.name || v })),
   ...list('brand').map(v => ({ k: 'brand', v, label: v })),
-  ...(q.value.maker ? [{ k: 'maker', v: q.value.maker, label: 'Para ' + q.value.maker }] : []),
+  ...(q.value.maker ? [{ k: 'maker', v: q.value.maker, label: '🚚 ' + [q.value.maker, q.value.model, q.value.year].filter(Boolean).join(' ') }] : []),
   ...(q.value.search ? [{ k: 'search', v: q.value.search, label: `“${q.value.search}”` }] : [])
 ])
 const activeCount = computed(() => chips.value.length)
-const removeChip = c => (c.k === 'category' || c.k === 'brand') ? toggle(c.k, c.v) : set({ [c.k]: '' })
+const removeChip = c => (c.k === 'category' || c.k === 'brand') ? toggle(c.k, c.v) : c.k === 'maker' ? set({ maker: '', model: '', year: '' }) : set({ [c.k]: '' })
 const title = computed(() => {
   if (q.value.search) return `Resultados para “${q.value.search}”`
   const c = list('category'); if (c.length === 1) return cats.value.find(x => x.slug === c[0])?.name || 'Catálogo'
-  if (q.value.maker) return `Peças para ${q.value.maker}`
+  if (q.value.maker) return `Peças para ${[q.value.maker, q.value.model, q.value.year].filter(Boolean).join(' ')}`
   return 'Todas as peças'
 })
 const pages = computed(() => { const t = store.totalPages, s = Math.max(1, Math.min(page.value - 2, t - 4)); return Array.from({ length: Math.min(5, t) }, (_, i) => s + i) })
@@ -93,6 +95,7 @@ onMounted(async () => { term.value = q.value.search || ''; load(); [cats.value, 
 
 <style scoped>
 .cat-page{padding-bottom:60px}
+.cp-vf{margin-bottom:18px}
 .cp-h{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:16px}
 .cp-h h1{font-size:clamp(1.5rem,2.6vw,2.1rem);font-weight:800;letter-spacing:-.02em;color:var(--ink)}
 .cp-h p{color:var(--ink-2);font-size:.92rem}

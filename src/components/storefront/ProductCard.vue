@@ -21,6 +21,8 @@
       <span v-if="compat" class="pc-compat">{{ compat }}</span>
       <div class="pc-price"><strong>{{ brl(product.price) }}</strong><s v-if="discount">{{ brl(product.compare_at_price) }}</s></div>
       <span class="pc-pix">{{ brl(pix(product.price)) }} no PIX</span>
+      <span v-if="inst.n > 1" class="pc-inst">ou {{ inst.n }}x de {{ brl(inst.each) }} sem juros</span>
+      <span v-if="fit" class="pc-fit">✓ Serve no seu veículo</span>
     </div>
   </article>
 </template>
@@ -28,9 +30,12 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useCartStore } from '../../stores/cartStore'
-import { brl, pix, off, cartItem } from '../../lib/store'
+import { brl, pix, off, cartItem, installments } from '../../lib/store'
+import { myVehicle, fits } from '../../lib/vehicle'
 const props = defineProps({ product: { type: Object, required: true } })
 const cart = useCartStore()
+const inst = computed(() => installments(props.product.price))
+const fit = computed(() => fits(props.product, myVehicle.value))
 const displayName = computed(() => props.product.name.replace(/^\[EXEMPLO\]\s*/, ''))
 const img = computed(() => props.product.images?.[0]?.image)
 const discount = computed(() => off(props.product.price, props.product.compare_at_price))

@@ -21,12 +21,18 @@
         <section class="buy">
           <div class="b-tags"><span class="chip">{{ cond }}</span><span v-if="p.brand_name" class="b-brand">{{ p.brand_name }}</span></div>
           <h1>{{ p.name }}</h1>
+          <div v-if="fit !== null" class="fit" :class="fit ? 'ok' : 'no'">
+            <svg v-if="fit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 13l4 4L19 7"/></svg>
+            <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 8v5M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>
+            <span v-if="fit">Serve no seu <b>{{ vLabel(myVehicle) }}</b></span>
+            <span v-else>Não consta compatível com seu <b>{{ vLabel(myVehicle) }}</b>. Confirme com a gente.</span>
+          </div>
           <p class="b-codes"><span v-if="p.sku">SKU {{ p.sku }}</span><span v-if="p.oem_code">OEM {{ p.oem_code }}</span></p>
 
           <div class="price box">
             <s v-if="discount">{{ brl(p.compare_at_price) }}</s>
             <div class="pr-pix"><strong>{{ brl(pix(p.price)) }}</strong><span class="chip">{{ Math.round(STORE.pixDiscount * 100) }}% off no PIX</span></div>
-            <p class="pr-card">ou <b>{{ brl(p.price) }}</b> no cartão de crédito</p>
+            <p class="pr-card">ou <b>{{ brl(p.price) }}</b> em até <b>{{ inst.n }}x de {{ brl(inst.each) }}</b> sem juros no cartão</p>
             <p v-if="discount" class="pr-save">Você economiza {{ brl(p.compare_at_price - pix(p.price)) }} pagando no PIX</p>
 
             <div class="stock" :class="{ low: p.stock > 0 && p.stock <= 2, out: p.stock < 1 }"><i></i>{{ p.stock < 1 ? 'Esgotado' : p.stock <= 2 ? `Últimas ${p.stock} unidades em estoque` : 'Em estoque, pronto para envio' }}</div>
@@ -36,7 +42,8 @@
               <button class="btn btn-buy grow" @click="buyNow">Comprar agora</button>
             </div>
             <button class="btn btn-primary full" :disabled="p.stock < 1" @click="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6 5 3H2"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg>Adicionar ao carrinho</button>
-            <a v-if="wa" :href="wa" target="_blank" rel="noopener" class="btn btn-ghost full">Tirar dúvida no WhatsApp</a>
+            <a v-if="wa" :href="wa" target="_blank" rel="noopener" class="btn btn-wa full"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.3-.8-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.5.3.1.2.1.6-.1 1.1z"/></svg>Tirar dúvida no WhatsApp</a>
+            <p v-if="wa" class="wa-hint">Resposta rápida: envie o modelo e o ano do veículo que confirmamos a compatibilidade.</p>
           </div>
 
           <form class="ship box" @submit.prevent="cep">
@@ -84,7 +91,8 @@ import { useRoute, useRouter } from 'vue-router'
 import ProductCard from '../../components/storefront/ProductCard.vue'
 import { getProduct, listProducts } from '../../services/supabase'
 import { useCartStore } from '../../stores/cartStore'
-import { STORE, brl, pix, off, waLink, cartItem } from '../../lib/store'
+import { STORE, brl, pix, off, waLink, cartItem, installments } from '../../lib/store'
+import { myVehicle, fits, vLabel } from '../../lib/vehicle'
 
 const route = useRoute(), router = useRouter(), cart = useCartStore()
 const p = ref(null), loading = ref(true), active = ref(null), qty = ref(1), related = ref([])
@@ -93,7 +101,9 @@ const tabs = [{ k: 'compat', l: 'Compatibilidade' }, { k: 'desc', l: 'Descriçã
 const discount = computed(() => p.value ? off(p.value.price, p.value.compare_at_price) : 0)
 const cond = computed(() => ({ novo: 'Novo', usado: 'Usado original', recondicionado: 'Recondicionado' })[p.value?.condition] || 'Usado original')
 const specRows = computed(() => ({ Marca: p.value.brand_name || '-', SKU: p.value.sku || '-', 'Código OEM': p.value.oem_code || '-', Condição: cond.value, ...p.value.specs }))
-const wa = computed(() => p.value && waLink(`Olá! Tenho interesse na peça ${p.value.name} (SKU ${p.value.sku || '-'}).`))
+const wa = computed(() => p.value && waLink([`Olá! Tenho interesse nesta peça:`, `*${p.value.name}*`, `SKU ${p.value.sku || '-'}${p.value.oem_code ? ' · OEM ' + p.value.oem_code : ''}`, myVehicle.value ? `Meu veículo: ${vLabel(myVehicle.value)}` : '', location.href].filter(Boolean).join('\n')))
+const inst = computed(() => installments(p.value?.price || 0))
+const fit = computed(() => fits(p.value, myVehicle.value))
 const zoomAt = e => { const r = e.currentTarget.getBoundingClientRect(); zx.value = (e.clientX - r.left) / r.width * 100; zy.value = (e.clientY - r.top) / r.height * 100 }
 const add = () => cart.addItem(cartItem(p.value, qty.value))
 const buyNow = () => { add(); cart.closeCart(); router.push('/checkout') }
@@ -171,4 +181,8 @@ watch(() => route.params.slug, s => s && load(), { immediate: true })
   .sticky-buy .btn{flex:1;max-width:220px}
   .pdp{padding-bottom:110px}
 }
+.fit{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;font-size:.9rem;margin:6px 0 10px}
+.fit svg{width:20px;height:20px;flex:none}.fit.ok{background:#e6f7ee;color:#00753e}.fit.no{background:#fff4e5;color:#9a5b00}
+.btn-wa{background:#25d366;color:#fff;border:0}.btn-wa:hover{background:#1ebe5a}.btn-wa svg{width:20px;height:20px}
+.wa-hint{font-size:.78rem;color:var(--ink-2);text-align:center;margin-top:6px}
 </style>

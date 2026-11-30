@@ -27,15 +27,7 @@
     </section>
 
     <!-- Busca por veículo -->
-    <section class="wrap">
-      <form class="finder box" @submit.prevent="find">
-        <div class="fd-t"><b>Encontre a peça certa</b><small>pela montadora, categoria ou código</small></div>
-        <div class="field"><label for="fmk">Montadora</label><select id="fmk" v-model="fMaker"><option value="">Todas</option><option v-for="m in makers" :key="m">{{ m }}</option></select></div>
-        <div class="field"><label for="fct">Categoria</label><select id="fct" v-model="fCat"><option value="">Todas</option><option v-for="c in cats" :key="c.slug" :value="c.slug">{{ c.name }}</option></select></div>
-        <div class="field grow"><label for="fq">Código OEM ou nome</label><input id="fq" v-model="fQ" placeholder="Ex.: bico injetor, 0445120002"></div>
-        <button class="btn btn-primary" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Buscar</button>
-      </form>
-    </section>
+    <section class="wrap"><VehicleFinder /></section>
 
     <!-- Benefícios -->
     <section class="perks wrap">
@@ -104,6 +96,7 @@
 </template>
 
 <script setup>
+import VehicleFinder from '../../components/storefront/VehicleFinder.vue'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import ProductCard from '../../components/storefront/ProductCard.vue'

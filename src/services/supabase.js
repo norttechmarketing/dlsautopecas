@@ -43,7 +43,8 @@ async function liveList(params, page) {
   if (params.category && !offline) q = q.in('category_id', await idsBySlug('categories', 'slug', params.category))
   if (params.brand && !offline) q = q.in('brand_id', await idsBySlug('brands', 'name', params.brand))
   if (params.featured) q = q.eq('featured', true)
-  if (params.maker) q = q.contains('compatibilities', [{ marca: params.maker }])
+  if (params.maker && params.model) { const { data: ids } = await fast(supabase.rpc('vehicle_product_ids', { p_marca: params.maker, p_modelo: params.model, p_ano: Number(params.year) || null })); q = q.in('id', (ids || []).concat(-1)) }
+  else if (params.maker) q = q.contains('compatibilities', [{ marca: params.maker }])
   const sort = { price_asc: ['price', true], price_desc: ['price', false], newest: ['created_at', false] }[params.sort] || ['featured', false]
   q = q.order(sort[0], { ascending: sort[1] }).order('id', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1)
   let data, count, error
@@ -85,10 +86,18 @@ function demoList(params, page) {
   if (params.featured) r = r.filter(p => p.featured)
   if (params.category) r = r.filter(p => csv(params.category).includes(p.category.slug))
   if (params.brand) r = r.filter(p => csv(params.brand).includes(p.brand.name))
-  if (params.maker) r = r.filter(p => p.compatibilities.some(c => c.marca === params.maker))
+  if (params.maker) r = r.filter(p => p.compatibilities.some(c => c.marca === params.maker && (!params.model || c.modelo === params.model) && (!params.year || !c.anos || (+params.year >= +c.anos.split('-')[0] && +params.year <= +(c.anos.split('-')[1] || c.anos.split('-')[0])))))
   if (params.search) { const t = String(params.search).toLowerCase(); r = r.filter(p => (p.name + p.sku + p.oem_code + p.description).toLowerCase().includes(t)) }
   if (params.sort === 'price_asc') r.sort((a, b) => a.price - b.price)
   else if (params.sort === 'price_desc') r.sort((a, b) => b.price - a.price)
   else if (params.sort === 'newest') r.sort((a, b) => b.created_at.localeCompare(a.created_at))
   return { results: r.slice((page - 1) * PAGE, page * PAGE).map(normalizeProduct), count: r.length, pages: Math.max(1, Math.ceil(r.length / PAGE)) }
+}
+
+// montadoras, modelos e faixas de ano que existem no catálogo (para a busca por veículo)
+export async function vehicleOptions() {
+  try { const { data, error } = await fast(supabase.rpc('vehicle_options')); if (error) throw error; return data || [] }
+  catch {
+    return DEMO.products.flatMap(p => p.compatibilities || []).map(c => { const [a, b] = String(c.anos || '').split('-'); return { marca: c.marca, modelo: c.modelo, ano_ini: +a || null, ano_fim: +(b || a) || null } })
+  }
 }
