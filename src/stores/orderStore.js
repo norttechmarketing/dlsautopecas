@@ -9,7 +9,8 @@ export const useOrderStore = defineStore('order', {
     async createOrder(orderData) {
       this.loading = true; this.error = null
       try {
-        const items = (orderData.items || []).map(i => ({ product_id: i.product_id ?? i.product ?? i.id, quantity: i.quantity }))
+        const cartItems = useCartStore().items
+        const items = (orderData.items || []).map(i => { const c = cartItems.find(x => x.id === (i.product_id ?? i.id)); return { product_id: i.product_id ?? i.product ?? i.id, slug: c?.slug || i.slug || null, quantity: i.quantity } })
         const { data, error } = await supabase.rpc('create_order', {
           p_customer: orderData.customer || { name: orderData.full_name || orderData.name, email: orderData.email, phone: orderData.phone, cpf: orderData.cpf },
           p_address: orderData.address || orderData.shipping_address || {},
@@ -21,7 +22,7 @@ export const useOrderStore = defineStore('order', {
         useCartStore().clearCart()
         await this.fetchPayment(this.lastOrder.code)
         return true
-      } catch (e) { this.error = e.message?.includes('Estoque') || e.message?.includes('incompletos') ? e.message : 'Erro ao processar o pedido. Verifique os dados e tente novamente.'; return false }
+      } catch (e) { this.error = /Estoque|incompletos|indisponível|Carrinho/.test(e.message || '') ? e.message : 'Erro ao processar o pedido. Verifique os dados e tente novamente.'; return false }
       finally { this.loading = false }
     },
     // gera/recupera a cobrança no Asaas (PIX, cartão ou boleto)
