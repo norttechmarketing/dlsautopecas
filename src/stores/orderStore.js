@@ -3,7 +3,7 @@ import { supabase } from '../services/supabase'
 import { useCartStore } from './cartStore'
 
 export const useOrderStore = defineStore('order', {
-  state: () => ({ loading: false, error: null, lastOrder: null, orders: [] }),
+  state: () => ({ loading: false, error: null, lastOrder: null, payment: null, payError: null, orders: [] }),
   actions: {
     // orderData: { customer: {name,email,phone,cpf}, address: {...}, items: [{product_id, quantity}], payment_method }
     async createOrder(orderData) {
@@ -18,9 +18,20 @@ export const useOrderStore = defineStore('order', {
         })
         if (error) throw error
         this.lastOrder = { id: data[0].order_id, code: data[0].order_code, total: Number(data[0].order_total) }
-        useCartStore().clearCart(); return true
+        useCartStore().clearCart()
+        await this.fetchPayment(this.lastOrder.code)
+        return true
       } catch (e) { this.error = e.message?.includes('Estoque') || e.message?.includes('incompletos') ? e.message : 'Erro ao processar o pedido. Verifique os dados e tente novamente.'; return false }
       finally { this.loading = false }
+    },
+    // gera/recupera a cobrança no Asaas (PIX, cartão ou boleto)
+    async fetchPayment(code) {
+      this.payment = null; this.payError = null
+      try {
+        const { data, error } = await supabase.functions.invoke('asaas-checkout', { body: { code } })
+        if (error || data?.error) throw new Error(data?.error || error.message)
+        this.payment = data
+      } catch (e) { this.payError = 'Não foi possível gerar o pagamento agora. Nossa equipe entrará em contato.'; console.error(e) }
     },
     async fetchOrders() {
       const { data } = await supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(200)

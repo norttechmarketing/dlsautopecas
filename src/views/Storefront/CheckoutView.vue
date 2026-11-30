@@ -7,6 +7,29 @@
       <p>Número do pedido: <b>#{{ done.code }}</b></p>
       <p class="muted">Guarde este número. {{ payText }}</p>
       <div class="done-tot">Total: <strong>{{ brl(done.total) }}</strong></div>
+
+      <!-- Pagamento Asaas -->
+      <div v-if="payInfo" class="payx">
+        <template v-if="payInfo.type === 'PIX'">
+          <h2>Pague com PIX</h2>
+          <p class="muted">Abra o app do seu banco e escaneie o QR Code, ou use o PIX copia e cola.</p>
+          <img v-if="payInfo.qr" :src="'data:image/png;base64,' + payInfo.qr" alt="QR Code PIX" class="qr" width="220" height="220">
+          <div class="copy"><input :value="payInfo.copy" readonly aria-label="PIX copia e cola"><button class="btn btn-primary" type="button" @click="copyPix">{{ copied ? 'Copiado!' : 'Copiar' }}</button></div>
+          <p class="muted small">A confirmação é automática assim que o pagamento cair.</p>
+        </template>
+        <template v-else-if="payInfo.type === 'CREDIT_CARD'">
+          <h2>Pague com cartão</h2>
+          <p class="muted">Você será levado ao ambiente seguro do Asaas para digitar os dados do cartão.</p>
+          <a :href="payInfo.invoiceUrl" target="_blank" rel="noopener" class="btn btn-buy big">Pagar com cartão</a>
+        </template>
+        <template v-else-if="payInfo.type === 'BOLETO'">
+          <h2>Boleto bancário</h2>
+          <p class="muted">Vencimento em {{ new Date(payInfo.dueDate + 'T12:00').toLocaleDateString('pt-BR') }}.</p>
+          <div v-if="payInfo.line" class="copy"><input :value="payInfo.line" readonly aria-label="Linha digitável"><button class="btn btn-primary" type="button" @click="copyLine">{{ copied ? 'Copiado!' : 'Copiar' }}</button></div>
+          <a :href="payInfo.boletoUrl || payInfo.invoiceUrl" target="_blank" rel="noopener" class="btn btn-buy big">Abrir boleto</a>
+        </template>
+      </div>
+      <p v-else-if="orders.payError" class="err">{{ orders.payError }}</p>
       <div class="done-act">
         <a v-if="doneWa" :href="doneWa" target="_blank" rel="noopener" class="btn btn-wa">Enviar comprovante no WhatsApp</a>
         <RouterLink to="/catalogo" class="btn btn-ghost">Continuar comprando</RouterLink>
@@ -87,11 +110,16 @@ const I = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 const methods = [
   { k: 'pix', t: 'PIX', d: `${Math.round(STORE.pixDiscount * 100)}% de desconto · aprovação imediata`, i: I('<path d="M12 3 3 12l9 9 9-9z"/><path d="m8 12 4-4 4 4-4 4z"/>') },
   { k: 'deposito', t: 'Depósito bancário', d: `${Math.round(STORE.pixDiscount * 100)}% de desconto`, i: I('<path d="M3 10 12 4l9 6M5 10v8M19 10v8M9 10v8M15 10v8M3 20h18"/>') },
-  { k: 'cartao', t: 'Cartão de crédito', d: 'Link de pagamento enviado pela equipe', i: I('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/>') },
-  { k: 'boleto', t: 'Boleto', d: 'Enviado após a confirmação', i: I('<path d="M4 5v14M7 5v14M10 5v14M14 5v14M16 5v14M20 5v14"/>') }
+  { k: 'cartao', t: 'Cartão de crédito', d: 'Pagamento seguro pelo Asaas', i: I('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/>') },
+  { k: 'boleto', t: 'Boleto', d: 'Vencimento em 3 dias úteis', i: I('<path d="M4 5v14M7 5v14M10 5v14M14 5v14M16 5v14M20 5v14"/>') }
 ]
 const disc = computed(() => (pay.value === 'pix' || pay.value === 'deposito') ? Math.round((cart.cartTotal - pix(cart.cartTotal)) * 100) / 100 : 0)
-const payText = computed(() => ({ pix: 'Nossa equipe envia a chave PIX com o valor do frete.', deposito: 'Nossa equipe envia os dados bancários com o valor do frete.', cartao: 'Nossa equipe envia o link de pagamento com o frete.', boleto: 'Nossa equipe envia o boleto com o frete.' })[pay.value])
+const payText = computed(() => ({ pix: 'O frete é combinado à parte com nossa equipe.', deposito: 'Nossa equipe envia os dados bancários e o valor do frete.', cartao: 'O frete é combinado à parte com nossa equipe.', boleto: 'O frete é combinado à parte com nossa equipe.' })[pay.value])
+const payInfo = computed(() => orders.payment)
+const copied = ref(false)
+const copyTxt = t => { navigator.clipboard?.writeText(t); copied.value = true; setTimeout(() => (copied.value = false), 2000) }
+const copyPix = () => copyTxt(payInfo.value.copy)
+const copyLine = () => copyTxt(payInfo.value.line)
 const doneWa = computed(() => done.value && waLink(`Olá! Fiz o pedido #${done.value.code} no site (${brl(done.value.total)}).`))
 const maskPhone = v => v.replace(/\D/g, '').slice(0, 11).replace(/^(\d{2})(\d)/, '($1) $2').replace(/(\d{5})(\d{1,4})$/, '$1-$2')
 const maskDoc = v => { const d = v.replace(/\D/g, '').slice(0, 14); return d.length <= 11 ? d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2') : d.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2') }
@@ -156,4 +184,9 @@ onMounted(() => { if (!cart.items.length) router.replace('/carrinho'); if (auth.
 .done-tot{margin:18px 0;color:var(--ink-2)}.done-tot strong{color:var(--ink);font-size:1.4rem}
 .done-act{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 @media (max-width:900px){.co-grid{grid-template-columns:1fr}.co-sum{position:static;order:-1}.g2{grid-template-columns:1fr}.steps li{font-size:.72rem;padding:8px}}
+.payx{margin:22px auto 6px;padding:22px;border:1px solid var(--line);border-radius:18px;max-width:460px;display:grid;gap:12px;justify-items:center}
+.payx h2{font-size:1.25rem;font-weight:800;color:var(--ink)}
+.qr{border-radius:12px;border:1px solid var(--line);padding:8px;background:#fff}
+.copy{display:flex;gap:8px;width:100%}.copy input{flex:1;min-width:0;height:46px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;font:500 .8rem monospace;color:var(--ink);background:var(--card)}
+.small{font-size:.8rem}
 </style>
