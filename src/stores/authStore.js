@@ -9,7 +9,11 @@ export const useAuthStore = defineStore('auth', {
     userName: s => s.user?.full_name || s.session?.user?.email || ''
   },
   actions: {
-    async initAuth() {
+    initAuth() {
+      if (!this._init) this._init = this._doInit()
+      return this._init
+    },
+    async _doInit() {
       const { data } = await supabase.auth.getSession()
       await this.setSession(data.session)
       supabase.auth.onAuthStateChange((_e, session) => { this.setSession(session) })

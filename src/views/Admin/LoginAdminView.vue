@@ -13,7 +13,7 @@
         </div>
         <div class="form-group">
           <label for="email">E-mail / Usuário</label>
-          <input type="text" id="email" v-model="email" required>
+          <input type="email" id="email" v-model="email" autocomplete="username" required>
         </div>
         <div class="form-group">
           <label for="password">Senha</label>

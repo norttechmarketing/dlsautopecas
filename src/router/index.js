@@ -42,8 +42,8 @@ const router = createRouter({
 router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore()
 
-  if (!authStore.user && authStore.token) {
-    await authStore.fetchUser()
+  if (to.meta.requiresAuth) {
+    try { await authStore.initAuth() } catch {}
   }
 
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {
