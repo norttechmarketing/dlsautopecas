@@ -29,6 +29,13 @@ app.directive('animate', {
   }
 })
 
+// v-reveal: aparece suavemente ao rolar. v-reveal="2" = atraso escalonado (x 80ms)
+const rv = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('rv-in'); rv.unobserve(e.target) } }), { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }) : null
+app.directive('reveal', {
+  mounted(el, b) { if (!rv) return; el.classList.add('rv'); el.style.setProperty('--rv-d', `${(Number(b.value) || 0) * 80}ms`); rv.observe(el) },
+  unmounted(el) { rv?.unobserve(el) }
+})
+
 app.use(createPinia())
 app.use(router)
 

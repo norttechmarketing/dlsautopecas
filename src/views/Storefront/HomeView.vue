@@ -31,15 +31,19 @@
 
     <!-- Benefícios -->
     <section class="perks wrap">
-      <div v-for="b in perks" :key="b.t" class="perk"><span v-html="b.i"></span><div><strong>{{ b.t }}</strong><small>{{ b.d }}</small></div></div>
+      <div v-for="(b, i) in perks" :key="b.t" class="perk" v-reveal="i"><span v-html="b.i"></span><div><strong>{{ b.t }}</strong><small>{{ b.d }}</small></div></div>
     </section>
 
     <!-- Categorias -->
     <section class="sec wrap">
-      <div class="sec-h"><div><h2>Compre por categoria</h2><p>Peças para a linha diesel pesada</p></div><RouterLink to="/catalogo">Ver todas</RouterLink></div>
-      <div class="cats">
-        <RouterLink v-for="c in cats" :key="c.slug" :to="{ path: '/catalogo', query: { category: c.slug } }" class="cat" :class="'a-' + c.icon">
-          <span class="cat-ic" v-html="ICONS[c.icon] || ICONS.gear"></span><b>{{ c.name }}</b><small>Ver peças →</small>
+      <div class="sec-h" v-reveal><div><h2>Soluções para o seu diesel</h2><p>Escolha a categoria e encontre a peça certa</p></div>
+        <div class="cc-nav"><button aria-label="Anterior" @click="slide(catRail, -1)">‹</button><button aria-label="Próximo" @click="slide(catRail, 1)">›</button></div></div>
+      <div class="cc-rail" ref="catRail">
+        <RouterLink v-for="(c, i) in cats" :key="c.slug" v-reveal="i % 4" :to="{ path: '/catalogo', query: { category: c.slug } }" class="cc" :class="{ noimg: !CAT_IMG[c.slug] }">
+          <img v-if="CAT_IMG[c.slug]" :src="CAT_IMG[c.slug]" :alt="c.name" loading="lazy" decoding="async">
+          <span v-else class="cc-ic" v-html="ICONS[c.icon] || ICONS.gear"></span>
+          <div class="cc-t"><b>{{ c.name }}</b><small>{{ CAT_SUB[c.slug] || 'Peças revisadas com garantia' }}</small></div>
+          <span class="cc-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
         </RouterLink>
       </div>
     </section>
@@ -47,7 +51,7 @@
     <!-- Ofertas -->
     <section class="sec deals">
       <div class="wrap">
-        <div class="deal-h">
+        <div class="deal-h" v-reveal>
           <div class="dh-l">
             <span class="dh-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span>
             <div><span class="dh-k">Seleção DLS</span><h2>Ofertas em destaque</h2><p>Peças revisadas, com nota fiscal e garantia, pelo melhor preço.</p></div>
@@ -65,18 +69,22 @@
       </div>
     </section>
 
-    <!-- Faixa de confiança -->
-    <section class="trust wrap">
-      <div class="trust-in">
-        <div><span class="chip">Por que comprar na DLS</span><h2>Peça usada com procedência, nota fiscal e garantia.</h2>
-          <p>Cada peça é conferida antes do envio, sai com nota fiscal e lacre de segurança, e tem {{ STORE.warrantyMonths }} meses de garantia.</p></div>
-        <ul><li v-for="t in trust" :key="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 13l4 4L19 7"/></svg>{{ t }}</li></ul>
+    <!-- Por que a DLS (mosaico) -->
+    <section class="bento-sec">
+      <div class="wrap">
+        <div class="bento-h" v-reveal><span class="chip">Por que comprar na DLS</span><h2>Peça usada com procedência, nota fiscal e garantia.</h2></div>
+        <div class="bento">
+          <RouterLink to="/catalogo" class="bt bt-a" v-reveal><img :src="bannerPick" alt="" loading="lazy"><div class="bt-t"><h3>Peças conferidas uma a uma</h3><p>Cada peça é revisada antes de sair do nosso estoque em Joinville.</p></div></RouterLink>
+          <div class="bt bt-b" v-reveal="1"><img :src="bannerDif" alt="" loading="lazy"><div class="bt-t"><h3>Garantia de {{ STORE.warrantyMonths }} meses com lacre de segurança</h3></div></div>
+          <div class="bt bt-c" v-reveal="2"><img :src="IMG('turbina')" alt="" loading="lazy"><div class="bt-t"><h3>Nota fiscal em todas as compras</h3></div></div>
+          <a :href="wa || '#'" target="_blank" rel="noopener" class="bt bt-d" v-reveal="3"><img :src="bannerCapo" alt="" loading="lazy"><div class="bt-t"><h3>Especialistas em diesel no WhatsApp</h3></div></a>
+        </div>
       </div>
     </section>
 
     <!-- Novidades -->
     <section class="sec wrap">
-      <div class="sec-h"><div><h2>Chegaram agora</h2><p>As últimas peças adicionadas ao estoque</p></div><RouterLink :to="{ path: '/catalogo', query: { sort: 'newest' } }">Ver catálogo</RouterLink></div>
+      <div class="sec-h" v-reveal><div><h2>Chegaram agora</h2><p>As últimas peças adicionadas ao estoque</p></div><RouterLink :to="{ path: '/catalogo', query: { sort: 'newest' } }">Ver catálogo</RouterLink></div>
       <div class="grid-p">
         <template v-if="loading"><div v-for="n in 8" :key="n" class="skel" style="aspect-ratio:.62"></div></template>
         <ProductCard v-for="p in latest" v-else :key="p.id" :product="p" />
@@ -86,7 +94,7 @@
 
     <!-- Atendimento -->
     <section class="help wrap">
-      <div class="help-in">
+      <div class="help-in" v-reveal>
         <div><h2>Não achou a peça?</h2><p>Nossa equipe procura no estoque e te responde com preço e disponibilidade.</p></div>
         <a v-if="wa" :href="wa" target="_blank" rel="noopener" class="btn btn-wa"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg>Falar no WhatsApp</a>
         <RouterLink v-else to="/catalogo" class="btn btn-buy">Ver catálogo completo</RouterLink>
@@ -101,7 +109,7 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import ProductCard from '../../components/storefront/ProductCard.vue'
 import { listProducts, listCategories, listBanners } from '../../services/supabase'
-import { STORE, waLink } from '../../lib/store'
+import { STORE, waLink, WA_HELLO } from '../../lib/store'
 import bannerCapo from '../../assets/banner-capo.webp'
 import bannerDif from '../../assets/banner-diferencial.webp'
 import bannerPick from '../../assets/banner-pickup.webp'
@@ -109,7 +117,7 @@ import bannerPick from '../../assets/banner-pickup.webp'
 const router = useRouter()
 const loading = ref(true), featured = ref([]), latest = ref([]), cats = ref([]), rail = ref(null)
 const fMaker = ref(''), fCat = ref(''), fQ = ref('')
-const wa = waLink('Olá! Vim pelo site e estou procurando uma peça.')
+const wa = waLink(WA_HELLO)
 const makers = ['Mercedes-Benz', 'Volvo', 'Scania', 'Volkswagen', 'Iveco', 'Ford', 'DAF']
 
 const I = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`
@@ -129,6 +137,11 @@ const perks = [
   { t: 'Nota fiscal', d: 'em todas as peças', i: I('<path d="M7 3h10v18l-3-2-2 2-2-2-3 2z"/><path d="M10 8h4M10 12h4"/>') },
   { t: 'Embalagem reforçada', d: 'envio para todo o Brasil', i: I('<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>') }
 ]
+const IMG = n => `${import.meta.env.BASE_URL}produtos/${n}.webp`
+const CAT_IMG = { turbo: IMG('turbina'), 'injecao-diesel': IMG('bico-injetor'), motor: IMG('filtro-oleo'), arrefecimento: IMG('intercooler'), filtros: IMG('filtro-ar') }
+const CAT_SUB = { motor: 'que mantêm o motor rodando', 'injecao-diesel': 'bicos, bombas e common rail', turbo: 'turbinas e componentes', cambio: 'que aguentam o trabalho pesado', suspensao: 'para rodar firme na estrada', freios: 'segurança em cada parada', eletrica: 'sensores, motores e chicotes', arrefecimento: 'intercoolers e radiadores' }
+const catRail = ref(null)
+const slide = (el, d) => el?.scrollBy({ left: d * el.clientWidth * 0.8, behavior: 'smooth' })
 const trust = ['Peças conferidas antes do envio', 'Nota fiscal em todos os pedidos', 'Lacre de segurança e garantia', 'Atendimento especializado em diesel']
 const ART = d => `<svg viewBox="0 0 300 300" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`
 const promos = [
@@ -265,4 +278,48 @@ onBeforeUnmount(() => clearInterval(t))
 .help h2{font-size:1.4rem;font-weight:800;color:var(--ink)}.help p{color:var(--ink-2)}
 @media (max-width:1100px){.finder{grid-template-columns:1fr 1fr}.fd-t,.finder .grow{grid-column:1/-1}.bn-art{display:none}.bn-in{grid-template-columns:1fr auto}.cats{grid-template-columns:repeat(4,1fr)}.rail{grid-auto-columns:calc((100% - 2*18px)/3)}.perks{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:700px){.promo.pd .bn-in{grid-template-columns:1fr}.promo.pd{background-position:78% center;box-shadow:inset 0 0 0 2000px rgba(10,12,16,.45)}.promo.photo{background-position:72% center;box-shadow:inset 0 0 0 2000px rgba(236,236,236,.5)}.promo{height:auto;padding:34px 0 54px}.bn-in{grid-template-columns:1fr}.bn-seal{position:absolute;right:8px;top:-8px;width:104px}.bn-seal strong{font-size:2.2rem}.bn-seal small,.bn-seal em{font-size:.62rem}.bn-tx h2 span{max-width:9ch}.bn-arr{display:none}.finder{grid-template-columns:1fr;margin-top:-24px}.finder .btn{width:100%}.cats{grid-template-columns:repeat(4,1fr);gap:8px}.cat{padding:14px 4px}.cat-ic{width:46px;height:46px}.cat b{font-size:.7rem}.rail{grid-auto-columns:72%}.trust-in{grid-template-columns:1fr;padding:30px 22px;gap:22px}.help-in{flex-direction:column;align-items:flex-start;padding:24px}.perk{padding:12px}.perk span{width:38px;height:38px}}
+
+/* ===== Carrossel de categorias ===== */
+.cc-nav{display:flex;gap:8px}.cc-nav button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:1.3rem;cursor:pointer;transition:.2s}
+.cc-nav button:hover{background:var(--g);border-color:var(--g);color:#fff}
+.cc-rail{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 3*18px)/4);gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 14px;scrollbar-width:none}
+.cc-rail::-webkit-scrollbar{display:none}
+.cc{position:relative;aspect-ratio:1/1;border-radius:18px;overflow:hidden;scroll-snap-align:start;background:linear-gradient(150deg,#123524,#0b1a12);color:#fff;isolation:isolate;box-shadow:0 10px 30px -18px rgba(0,0,0,.5)}
+.cc img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#f3f5f4;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.cc::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(6,18,12,.82) 0%,rgba(6,18,12,.15) 42%,rgba(6,18,12,0) 60%,rgba(6,18,12,.35) 100%)}
+.cc-ic{position:absolute;inset:0;display:grid;place-items:center;color:#2ee88a;opacity:.9}
+.cc-ic :deep(svg){width:42%;height:42%;stroke-width:1.1;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.cc.noimg::after{content:"";position:absolute;inset:-40%;background:radial-gradient(circle at 70% 70%,rgba(0,168,89,.35),transparent 55%);z-index:0}
+.cc-t{position:absolute;top:18px;left:18px;right:18px;z-index:2}
+.cc-t b{display:block;font-size:1.25rem;font-weight:800;letter-spacing:-.01em}.cc-t small{font-size:.82rem;font-weight:600;opacity:.9}
+.cc-go{position:absolute;right:16px;bottom:16px;z-index:2;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#fff;color:#0b1a12;transition:transform .35s,background .35s,color .35s}
+.cc-go svg{width:20px;height:20px}
+.cc:hover img,.cc:hover .cc-ic :deep(svg){transform:scale(1.08)}
+.cc:hover .cc-go{background:var(--g);color:#fff;transform:translateX(4px)}
+
+/* ===== Mosaico ===== */
+.bento-sec{background:#0b1a12;color:#fff;padding:64px 0;margin:40px 0}
+.bento-h{margin-bottom:26px}.bento-h .chip{background:rgba(0,168,89,.2);color:#7dffb7}
+.bento-h h2{font-size:clamp(1.5rem,2.6vw,2.3rem);font-weight:800;letter-spacing:-.02em;margin-top:12px;max-width:720px;line-height:1.15}
+.bento{display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:240px 240px;gap:22px}
+.bt{position:relative;border-radius:18px;overflow:hidden;color:#fff;isolation:isolate;display:block}
+.bt img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform 1.2s cubic-bezier(.2,.7,.2,1)}
+.bt::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(0deg,rgba(0,0,0,.72),rgba(0,0,0,0) 55%)}
+.bt-a::before{background:linear-gradient(180deg,rgba(0,0,0,.7),rgba(0,0,0,.05) 45%,rgba(0,0,0,.5))}
+.bt-t{position:absolute;left:22px;right:22px;bottom:20px;z-index:2}
+.bt-a .bt-t{top:26px;bottom:auto}
+.bt h3{font-size:clamp(1.05rem,1.6vw,1.45rem);font-weight:800;letter-spacing:-.01em;line-height:1.2}
+.bt-a h3{font-size:clamp(1.4rem,2.2vw,2rem)}.bt p{margin-top:8px;font-size:.9rem;opacity:.9;max-width:320px}
+.bt-a{grid-row:1/3}.bt-b{grid-column:2/4}
+.bt::after{content:"";position:absolute;inset:0;z-index:3;border-radius:inherit;box-shadow:inset 0 0 0 0 rgba(46,232,138,0);transition:box-shadow .4s}
+.bt:hover img{transform:scale(1.07)}.bt:hover::after{box-shadow:inset 0 0 0 2px rgba(46,232,138,.7)}
+@media (max-width:1000px){.cc-rail{grid-auto-columns:calc((100% - 18px)/2.3)}.bento{grid-template-columns:1fr 1fr;grid-template-rows:300px 200px 200px}.bt-a{grid-row:auto;grid-column:1/3}.bt-b{grid-column:1/3}}
+@media (max-width:560px){.cc-rail{grid-auto-columns:72%}.bento{grid-template-columns:1fr;grid-template-rows:300px 210px 210px 210px;gap:16px}.bt-a,.bt-b{grid-column:auto;grid-row:auto}}
+.cc{background:linear-gradient(160deg,#f6f9f7,#e2ebe5);color:#0b1a12;border:1px solid var(--line)}
+.cc img{inset:28% 8% 6% 8%;width:84%;height:66%;object-fit:contain;background:none;mix-blend-mode:multiply}
+.cc::before{display:none}
+.cc.noimg::after{background:radial-gradient(circle at 60% 70%,rgba(0,168,89,.16),transparent 55%)}
+.cc-ic{top:22%;color:var(--g)}.cc-t small{color:var(--ink-2)}
+.cc-go{background:#0b1a12;color:#fff}
+.cc:hover{border-color:var(--g)}
 </style>

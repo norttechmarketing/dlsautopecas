@@ -68,3 +68,16 @@
 @media (hover:none){.pc-add{opacity:1;transform:translate(-50%,0);height:36px;padding:0 14px 0 12px;font-size:.76rem;bottom:10px}}
 @media (max-width:560px){.grid-p{grid-template-columns:repeat(2,1fr);gap:10px}.pc-body{padding:10px 11px 12px}.pc-price strong{font-size:1.08rem}.pc-name{font-size:.85rem}.pc-compat{display:none}.pc-img img{padding:12px}.wrap{padding:0 14px}}
 .wrap.sec{padding-left:20px;padding-right:20px}@media (max-width:560px){.wrap.sec{padding-left:14px;padding-right:14px}}
+
+/* ===== Animação ao rolar ===== */
+.rv{opacity:0;transform:translateY(28px);transition:opacity .7s cubic-bezier(.2,.7,.2,1) var(--rv-d,0ms),transform .7s cubic-bezier(.2,.7,.2,1) var(--rv-d,0ms)}
+.rv.rv-in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}}
+
+/* ===== Scrollbar personalizada ===== */
+html{scrollbar-color:#00a859 #0b1a12;scrollbar-width:thin}
+::-webkit-scrollbar{width:11px;height:8px}
+::-webkit-scrollbar-track{background:#0b1a12}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#00c96b,#00813f);border-radius:99px;border:2px solid #0b1a12}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#2ee88a,#00a859)}
+::selection{background:#00a859;color:#fff}

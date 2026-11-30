@@ -45,6 +45,13 @@
 
     <a :href="wa" target="_blank" rel="noopener" class="wa-float" aria-label="Fale conosco no WhatsApp"><svg viewBox="0 0 24 24" fill="currentColor"><path :d="WA_ICON"/></svg><span>Fale conosco</span></a>
 
+    <div class="container pay-strip">
+      <div class="ps-b"><span class="ps-k">Formas de pagamento</span>
+        <div class="ps-l"><span class="pm pix"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.5 3.6 3.6-2.3 2.3a1.9 1.9 0 0 1-2.6 0L8.4 6.1zM6.1 8.4l2.3 2.3a1.9 1.9 0 0 1 0 2.6l-2.3 2.3L2.5 12zm11.8 0 3.6 3.6-3.6 3.6-2.3-2.3a1.9 1.9 0 0 1 0-2.6zM12 21.5l-3.6-3.6 2.3-2.3a1.9 1.9 0 0 1 2.6 0l2.3 2.3z"/></svg>Pix</span><span class="pm">Cartão de crédito <b>até {{ STORE.maxInstallments }}x</b></span><span class="pm">Boleto</span><span class="pm">Depósito</span></div></div>
+      <div class="ps-b"><span class="ps-k">Compra segura</span>
+        <div class="ps-l"><span class="pm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Site protegido (SSL)</span><span class="pm">Pagamentos via Asaas</span><span class="pm">Nota fiscal</span></div></div>
+    </div>
+
     <div class="footer-bottom">
       <p>&copy; 2026 DLS Auto Peças. Todos os direitos reservados.</p>
     </div>
@@ -175,4 +182,9 @@ const WA_ICON = 'M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.
 @keyframes waPulse{0%,100%{box-shadow:0 10px 28px -8px rgba(37,211,102,.7),0 0 0 0 rgba(37,211,102,.45)}50%{box-shadow:0 10px 28px -8px rgba(37,211,102,.7),0 0 0 12px rgba(37,211,102,0)}}
 @media (max-width:767px){.wa-float span{display:none}.wa-float{width:56px;padding:0;justify-content:center;bottom:84px}}
 @media (prefers-reduced-motion:reduce){.wa-float{animation:none}}
+.pay-strip{display:flex;flex-wrap:wrap;gap:28px 56px;margin-top:2.6rem;padding-top:2rem;border-top:1px solid rgba(255,255,255,.1)}
+.ps-k{display:block;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#7dffb7;margin-bottom:12px}
+.ps-l{display:flex;flex-wrap:wrap;gap:10px}
+.pm{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px;border-radius:10px;background:#fff;color:#0b1a12;font-size:.82rem;font-weight:700;transition:transform .25s}
+.pm b{color:#00813f}.pm svg{width:16px;height:16px}.pm.pix svg{color:#32bcad}.pm:hover{transform:translateY(-2px)}
 </style>
