@@ -46,8 +46,8 @@
     <section class="sec wrap">
       <div class="sec-h"><div><h2>Compre por categoria</h2><p>Peças para a linha diesel pesada</p></div><RouterLink to="/catalogo">Ver todas</RouterLink></div>
       <div class="cats">
-        <RouterLink v-for="c in cats" :key="c.slug" :to="{ path: '/catalogo', query: { category: c.slug } }" class="cat">
-          <span class="cat-ic" v-html="ICONS[c.icon] || ICONS.gear"></span><b>{{ c.name }}</b>
+        <RouterLink v-for="c in cats" :key="c.slug" :to="{ path: '/catalogo', query: { category: c.slug } }" class="cat" :class="'a-' + c.icon">
+          <span class="cat-ic" v-html="ICONS[c.icon] || ICONS.gear"></span><b>{{ c.name }}</b><small>Ver peças →</small>
         </RouterLink>
       </div>
     </section>
@@ -55,7 +55,16 @@
     <!-- Ofertas -->
     <section class="sec deals">
       <div class="wrap">
-        <div class="sec-h"><div><h2><span class="flash">⚡</span> Ofertas em destaque</h2><p>Peças revisadas com o melhor custo-benefício</p></div><RouterLink :to="{ path: '/catalogo', query: { sort: 'relevance' } }">Ver todas as ofertas</RouterLink></div>
+        <div class="deal-h">
+          <div class="dh-l">
+            <span class="dh-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span>
+            <div><span class="dh-k">Seleção DLS</span><h2>Ofertas em destaque</h2><p>Peças revisadas, com nota fiscal e garantia, pelo melhor preço.</p></div>
+          </div>
+          <div class="dh-r">
+            <span class="dh-pix"><b>{{ Math.round(STORE.pixDiscount * 100) }}% OFF</b> extra no PIX</span>
+            <RouterLink class="dh-btn" :to="{ path: '/catalogo', query: { sort: 'relevance' } }">Ver todas as ofertas <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14M13 6l6 6-6 6"/></svg></RouterLink>
+          </div>
+        </div>
         <div class="rail" ref="rail">
           <template v-if="loading"><div v-for="n in 5" :key="n" class="skel rail-sk"></div></template>
           <ProductCard v-for="p in featured" v-else :key="p.id" :product="p" />
@@ -207,10 +216,42 @@ onBeforeUnmount(() => clearInterval(t))
 .cat:hover{transform:translateY(-4px);border-color:var(--g);box-shadow:var(--sh-h)}
 .cat-ic{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:var(--g-bg);color:var(--g-d);transition:background .3s,color .3s}
 .cat:hover .cat-ic{background:var(--g);color:#fff}
-.cat-ic :deep(svg){width:28px;height:28px}
+.cat-ic :deep(svg){width:28px;height:28px;transition:transform .5s var(--ease)}
+.cat{position:relative;overflow:hidden}
+.cat::after{content:"";position:absolute;inset:auto 0 0;height:3px;background:var(--g);transform:scaleX(0);transition:transform .4s var(--ease)}
+.cat:hover::after{transform:none}
+.cat small{font-size:.72rem;font-weight:700;color:var(--g-d);opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s var(--ease);margin-top:-4px}
+.cat:hover small{opacity:1;transform:none}
+.cat:hover .cat-ic{transform:scale(1.08);box-shadow:0 0 0 6px var(--g-bg)}
+.cat-ic{transition:background .3s,color .3s,transform .4s var(--ease),box-shadow .4s}
+.a-turbo:hover .cat-ic :deep(svg),.a-gear:hover .cat-ic :deep(svg){animation:spin 1.1s linear infinite}
+.a-brake:hover .cat-ic :deep(svg){animation:spin .7s cubic-bezier(.3,0,.2,1) 1}
+.a-engine:hover .cat-ic :deep(svg){animation:shake .25s linear infinite}
+.a-fuel:hover .cat-ic :deep(svg),.a-drop:hover .cat-ic :deep(svg){animation:drip .9s var(--ease) infinite}
+.a-spring:hover .cat-ic :deep(svg){animation:boing .6s var(--ease) infinite}
+.a-bolt:hover .cat-ic :deep(svg){animation:zap .5s steps(2) infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes shake{25%{transform:translate(-1px,1px) rotate(-3deg)}75%{transform:translate(1px,-1px) rotate(3deg)}}
+@keyframes drip{0%{transform:translateY(-4px) scale(.9)}50%{transform:translateY(2px) scale(1.05,.95)}100%{transform:translateY(-4px) scale(.9)}}
+@keyframes boing{0%,100%{transform:scaleY(1)}40%{transform:scaleY(.72)}70%{transform:scaleY(1.12)}}
+@keyframes zap{0%{opacity:1;transform:scale(1.1)}100%{opacity:.35;transform:scale(.95)}}
+@media (prefers-reduced-motion:reduce){.cat-ic :deep(svg){animation:none!important}}
 .cat b{font-size:.82rem;font-weight:700;line-height:1.25}
 .deals{background:linear-gradient(180deg,transparent,rgba(0,168,89,.06) 30%,rgba(0,168,89,.06) 70%,transparent)}
-.flash{display:inline-block;animation:fl 1.6s infinite}@keyframes fl{50%{transform:scale(1.2)}}
+.deal-h{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;padding:22px 26px;margin-bottom:22px;border-radius:var(--r-lg);background:linear-gradient(110deg,#003a1d 0%,#00783f 55%,#00a859 100%);color:#fff;position:relative;overflow:hidden}
+.deal-h::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,transparent 0 40px,rgba(255,255,255,.05) 40px 80px)}
+.dh-l,.dh-r{position:relative;display:flex;align-items:center;gap:16px}
+.dh-ic{display:grid;place-items:center;width:54px;height:54px;border-radius:16px;background:var(--y);color:#1a1200;flex:none;animation:pulse 2s ease-in-out infinite;box-shadow:0 0 0 0 rgba(255,196,0,.6)}
+.dh-ic svg{width:28px;height:28px}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,196,0,.55)}70%{box-shadow:0 0 0 14px rgba(255,196,0,0)}100%{box-shadow:0 0 0 0 rgba(255,196,0,0)}}
+.dh-k{font-size:.72rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--y)}
+.deal-h h2{font-size:clamp(1.4rem,2.4vw,2rem);font-weight:900;letter-spacing:-.02em;line-height:1.1}
+.deal-h p{opacity:.82;font-size:.92rem;margin-top:2px}
+.dh-pix{padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);font-size:.85rem;white-space:nowrap}
+.dh-pix b{color:var(--y)}
+.dh-btn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 18px;border-radius:12px;background:#fff;color:var(--g-dd);font-weight:800;text-decoration:none;white-space:nowrap;transition:transform .3s var(--ease)}
+.dh-btn svg{width:17px;height:17px}.dh-btn:hover{transform:translateX(3px)}
+@media (max-width:700px){.deal-h{padding:18px}.dh-r{width:100%;justify-content:space-between}.dh-ic{width:44px;height:44px}}
 .rail{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 4*18px)/5);gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:4px 2px 14px}
 .rail::-webkit-scrollbar{display:none}
 .rail>*{scroll-snap-align:start}
