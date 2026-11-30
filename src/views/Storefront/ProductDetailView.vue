@@ -101,7 +101,7 @@ const tabs = [{ k: 'compat', l: 'Compatibilidade' }, { k: 'desc', l: 'Descriçã
 const discount = computed(() => p.value ? off(p.value.price, p.value.compare_at_price) : 0)
 const cond = computed(() => ({ novo: 'Novo', usado: 'Usado original', recondicionado: 'Recondicionado' })[p.value?.condition] || 'Usado original')
 const specRows = computed(() => ({ Marca: p.value.brand_name || '-', SKU: p.value.sku || '-', 'Código OEM': p.value.oem_code || '-', Condição: cond.value, ...p.value.specs }))
-const wa = computed(() => p.value && waLink([`Olá! Tenho interesse nesta peça:`, `*${p.value.name}*`, `SKU ${p.value.sku || '-'}${p.value.oem_code ? ' · OEM ' + p.value.oem_code : ''}`, myVehicle.value ? `Meu veículo: ${vLabel(myVehicle.value)}` : '', location.href].filter(Boolean).join('\n')))
+const wa = computed(() => p.value && waLink([`Olá, DLS Auto Peças! 👋`, `Vi esta peça no site e quero confirmar se serve no meu veículo:`, '', `*${p.value.name}*`, `SKU ${p.value.sku || '-'}${p.value.oem_code ? ' · OEM ' + p.value.oem_code : ''}`, myVehicle.value ? `Meu veículo: ${vLabel(myVehicle.value)}` : 'Meu veículo (marca/modelo/ano): ', '', location.href].filter(Boolean).join('\n')))
 const inst = computed(() => installments(p.value?.price || 0))
 const fit = computed(() => fits(p.value, myVehicle.value))
 const zoomAt = e => { const r = e.currentTarget.getBoundingClientRect(); zx.value = (e.clientX - r.left) / r.width * 100; zy.value = (e.clientY - r.top) / r.height * 100 }

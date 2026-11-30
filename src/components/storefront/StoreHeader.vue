@@ -76,8 +76,8 @@
 </template>
 
 <script setup>
-import { waLink } from '../../lib/store'
-const headerWa = waLink('Olá! Vim pelo site da DLS Auto Peças e preciso de uma peça.')
+import { waLink, WA_HELLO } from '../../lib/store'
+const headerWa = waLink(WA_HELLO)
 import logoDls from '../../assets/logo-dls.webp'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
