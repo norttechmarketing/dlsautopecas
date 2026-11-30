@@ -6,9 +6,11 @@ const key = import.meta.env.VITE_SUPABASE_KEY
 if (!url || !key) console.error('Configure VITE_SUPABASE_URL e VITE_SUPABASE_KEY no .env')
 
 // Se o Supabase ficar inacessível (ex.: pré-visualização sem rede), cai rápido para os dados de demonstração
-let offline = false
-const netFetch = (u, o = {}) => offline ? Promise.reject(new TypeError('offline')) : fetch(u, { ...o, signal: o.signal || AbortSignal.timeout(8000) }).catch(e => { offline = true; throw e })
-const fast = q => offline ? Promise.reject(new Error('offline')) : Promise.race([q, new Promise((_, r) => { const t0 = Date.now(), iv = setInterval(() => { if (offline || Date.now() - t0 > 6000) { clearInterval(iv); offline = true; r(new Error('offline')) } }, 80) })])
+// O modo offline vale SÓ para leituras (vitrine) e expira em 30s; pedidos, login e pagamentos sempre vão ao servidor.
+let offlineAt = 0
+const isOffline = () => Date.now() - offlineAt < 30000
+const netFetch = (u, o = {}) => fetch(u, { ...o, signal: o.signal || AbortSignal.timeout(20000) })
+const fast = q => isOffline() ? Promise.reject(new Error('offline')) : Promise.race([q, new Promise((_, r) => setTimeout(() => { offlineAt = Date.now(); r(new Error('offline')) }, 8000))])
 export const supabase = createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true }, global: { fetch: netFetch } })
 
 const PAGE = 12
@@ -34,14 +36,14 @@ export function normalizeProduct(p) {
 
 export async function listProducts(params = {}) {
   const page = Math.max(1, Number(params.page) || 1)
-  if (offline) return demoList(params, page)
+  if (isOffline()) return demoList(params, page)
   try { return await liveList(params, page) } catch { return demoList(params, page) }
 }
 async function liveList(params, page) {
   let q = supabase.from('products').select(SELECT, { count: 'exact' }).eq('active', true)
   if (params.search) q = q.textSearch('search', String(params.search).trim().split(/\s+/).map(w => w + ':*').join(' & '), { config: 'portuguese' })
-  if (params.category && !offline) q = q.in('category_id', await idsBySlug('categories', 'slug', params.category))
-  if (params.brand && !offline) q = q.in('brand_id', await idsBySlug('brands', 'name', params.brand))
+  if (params.category && !isOffline()) q = q.in('category_id', await idsBySlug('categories', 'slug', params.category))
+  if (params.brand && !isOffline()) q = q.in('brand_id', await idsBySlug('brands', 'name', params.brand))
   if (params.featured) q = q.eq('featured', true)
   if (params.maker && params.model) { const { data: ids } = await fast(supabase.rpc('vehicle_product_ids', { p_marca: params.maker, p_modelo: params.model, p_ano: Number(params.year) || null })); q = q.in('id', (ids || []).concat(-1)) }
   else if (params.maker) q = q.contains('compatibilities', [{ marca: params.maker }])

@@ -22,7 +22,7 @@ export const useOrderStore = defineStore('order', {
         useCartStore().clearCart()
         await this.fetchPayment(this.lastOrder.code, orderData.installments)
         return true
-      } catch (e) { this.error = /Estoque|incompletos|indisponível|Carrinho/.test(e.message || '') ? e.message : 'Erro ao processar o pedido. Verifique os dados e tente novamente.'; return false }
+      } catch (e) { console.error('create_order', e); const m = e?.message || ''; this.error = /Estoque|incompletos|indisponível|Carrinho/.test(m) ? m : /fetch|network|abort|timeout/i.test(m) ? 'Sem conexão com o servidor. Confira sua internet e toque em Confirmar pedido de novo.' : 'Erro ao processar o pedido: ' + (m || 'tente novamente.'); return false }
       finally { this.loading = false }
     },
     // gera/recupera a cobrança no Asaas (PIX, cartão ou boleto)
