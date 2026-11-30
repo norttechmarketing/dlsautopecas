@@ -1,0 +1,37 @@
+import { supabase } from './supabase'
+
+export const STATUS = {
+  aguardando_pagamento: { l: 'Aguardando pagamento', c: 'warn' },
+  pago: { l: 'Pago', c: 'ok' },
+  separando: { l: 'Separando', c: 'info' },
+  enviado: { l: 'Enviado', c: 'info' },
+  entregue: { l: 'Entregue', c: 'done' },
+  cancelado: { l: 'Cancelado', c: 'bad' }
+}
+export const PAY = { pix: 'PIX', cartao: 'Cartão', boleto: 'Boleto', deposito: 'Depósito' }
+export const slugify = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+const must = ({ data, error, count }) => { if (error) throw error; return count != null ? { data, count } : data }
+
+export const admin = {
+  orders: (status) => { let q = supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(500); if (status) q = q.eq('status', status); return q.then(must) },
+  setOrderStatus: (id, status) => supabase.from('orders').update({ status }).eq('id', id).then(must),
+  products: () => supabase.from('products').select('*, brand:brands(id,name), category:categories(id,name,slug)').order('created_at', { ascending: false }).then(must),
+  saveProduct: (row) => (row.id ? supabase.from('products').update(row).eq('id', row.id) : supabase.from('products').insert(row)).select().single().then(must),
+  deleteProduct: id => supabase.from('products').delete().eq('id', id).then(must),
+  categories: () => supabase.from('categories').select('*').order('sort').then(must),
+  brands: () => supabase.from('brands').select('*').order('name').then(must),
+  addBrand: name => supabase.from('brands').insert({ name }).select().single().then(must),
+  banners: () => supabase.from('banners').select('*').order('sort').then(must),
+  saveBanner: row => (row.id ? supabase.from('banners').update(row).eq('id', row.id) : supabase.from('banners').insert(row)).select().single().then(must),
+  deleteBanner: id => supabase.from('banners').delete().eq('id', id).then(must),
+  async upload(file, folder = 'produtos') {
+    const ext = (file.name.split('.').pop() || 'jpg').toLowerCase()
+    const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
+    const { error } = await supabase.storage.from('produtos').upload(path, file, { cacheControl: '31536000', upsert: false, contentType: file.type })
+    if (error) throw error
+    return supabase.storage.from('produtos').getPublicUrl(path).data.publicUrl
+  }
+}
+export const brl = v => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(v) || 0)
+export const dt = v => v ? new Date(v).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-'
+export const imgUrl = u => !u ? '' : u.startsWith('/') ? import.meta.env.BASE_URL + u.slice(1) : u

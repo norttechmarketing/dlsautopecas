@@ -6,11 +6,6 @@ import ProductDetailView from '../views/Storefront/ProductDetailView.vue'
 import CartView from '../views/Storefront/CartView.vue'
 import CheckoutView from '../views/Storefront/CheckoutView.vue'
 import AuthView from '../views/Storefront/AuthView.vue'
-import AdminLayout from '../layouts/AdminLayout.vue'
-import DashboardView from '../views/Admin/DashboardView.vue'
-import ProductManagementView from '../views/Admin/ProductManagementView.vue'
-import OrderManagementView from '../views/Admin/OrderManagementView.vue'
-import CustomerManagementView from '../views/Admin/CustomerManagementView.vue'
 
 const router = createRouter({
   history: import.meta.env.VITE_HASH ? createWebHashHistory() : createWebHistory(import.meta.env.BASE_URL),
@@ -20,17 +15,19 @@ const router = createRouter({
     { path: '/produto/:slug', name: 'product', component: ProductDetailView },
     { path: '/carrinho', name: 'cart', component: CartView },
     { path: '/checkout', name: 'checkout', component: CheckoutView },
-    { path: '/admin/login', name: 'login', component: AuthView },
+    { path: '/entrar', name: 'login', component: AuthView },
+    { path: '/admin/login', name: 'admin-login', component: () => import('../views/Admin/LoginAdminView.vue') },
     {
       path: '/admin',
-      component: AdminLayout,
+      component: () => import('../layouts/AdminLayout.vue'),
       meta: { requiresAuth: true, requiresAdmin: true },
       children: [
         { path: '', redirect: '/admin/dashboard' },
-        { path: 'dashboard', name: 'admin-dashboard', component: DashboardView },
-        { path: 'produtos', name: 'admin-products', component: ProductManagementView },
-        { path: 'pedidos', name: 'admin-orders', component: OrderManagementView },
-        { path: 'clientes', name: 'admin-customers', component: CustomerManagementView },
+        { path: 'dashboard', name: 'admin-dashboard', component: () => import('../views/Admin/DashboardView.vue') },
+        { path: 'pedidos', name: 'admin-orders', component: () => import('../views/Admin/OrdersView.vue') },
+        { path: 'produtos', name: 'admin-products', component: () => import('../views/Admin/ProductsView.vue') },
+        { path: 'banners', name: 'admin-banners', component: () => import('../views/Admin/BannersView.vue') },
+        { path: 'clientes', name: 'admin-customers', component: () => import('../views/Admin/CustomersView.vue') },
       ],
     },
   ],
@@ -49,7 +46,7 @@ router.beforeEach(async (to, from, next) => {
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {
     next('/admin/login')
   } else if (to.meta.requiresAdmin && !authStore.isSuperuser) {
-    next('/')
+    next('/admin/login')
   } else {
     next()
   }
