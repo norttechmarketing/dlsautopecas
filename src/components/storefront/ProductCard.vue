@@ -9,7 +9,11 @@
       <button class="pc-fav" type="button" :class="{ on: fav }" :aria-pressed="fav" :aria-label="fav ? 'Remover dos favoritos' : 'Salvar nos favoritos'" @click="toggleFav">
         <svg viewBox="0 0 24 24" :fill="fav ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2"><path d="M12 21s-7.5-4.6-9.6-9.1C.9 8.6 3 5 6.6 5c2.1 0 3.6 1.2 5.4 3 1.8-1.8 3.3-3 5.4-3C21 5 23.1 8.6 21.6 11.9 19.5 16.4 12 21 12 21z"/></svg>
       </button>
-      <button class="pc-add" type="button" :disabled="product.stock < 1" @click="add">{{ product.stock < 1 ? 'Esgotado' : added ? '✓ Adicionado' : 'Adicionar ao carrinho' }}</button>
+      <button class="pc-add" type="button" :disabled="product.stock < 1" :class="{ added }" @click="add">
+        <svg v-if="!added" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6 5 3H2"/><circle cx="9" cy="20" r="1.3"/><circle cx="18" cy="20" r="1.3"/></svg>
+        <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 13l4 4L19 7"/></svg>
+        <span>{{ product.stock < 1 ? 'Esgotado' : added ? 'Adicionado' : 'Adicionar' }}</span>
+      </button>
     </div>
     <div class="pc-body">
       <span class="pc-cat">{{ product.category_name }}</span>
