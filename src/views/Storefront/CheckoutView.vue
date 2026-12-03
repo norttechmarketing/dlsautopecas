@@ -18,9 +18,7 @@
           <p class="muted small">A confirmação é automática assim que o pagamento cair.</p>
         </template>
         <template v-else-if="payInfo.type === 'CREDIT_CARD'">
-          <h2>Pague com cartão</h2>
-          <p class="muted">Você será levado ao ambiente seguro do Asaas para digitar os dados do cartão.</p>
-          <a :href="payInfo.invoiceUrl" target="_blank" rel="noopener" class="btn btn-buy big">Pagar com cartão</a>
+          <CardPayment :code="done.code" :total="done.total" :max-inst="payInfo.maxInstallments || 1" :inst="parc" :doc="f.doc" />
         </template>
         <template v-else-if="payInfo.type === 'BOLETO'">
           <h2>Boleto bancário</h2>
@@ -97,6 +95,7 @@
 </template>
 
 <script setup>
+import CardPayment from '../../components/checkout/CardPayment.vue'
 import { reactive, ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useCartStore } from '../../stores/cartStore'

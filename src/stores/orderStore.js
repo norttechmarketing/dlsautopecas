@@ -34,6 +34,16 @@ export const useOrderStore = defineStore('order', {
         this.payment = data
       } catch (e) { this.payError = 'Não foi possível gerar o pagamento agora. Nossa equipe entrará em contato.'; console.error(e) }
     },
+    // checkout transparente: dados do cartão vão direto para a função do servidor -> Asaas (nada é salvo no navegador)
+    async payCard(code, card, installments, holderDoc) {
+      try {
+        const { data, error } = await supabase.functions.invoke('asaas-checkout', { body: { code, card, installments, holderDoc } })
+        if (error) { let m = ''; try { m = (await error.context.json()).error } catch {} ; throw new Error(m || 'Pagamento não autorizado. Confira os dados ou use outro cartão.') }
+        if (data?.error) throw new Error(data.error)
+        this.payment = { ...this.payment, ...data }
+        return { ok: true, data }
+      } catch (e) { return { ok: false, error: e.message } }
+    },
     async fetchOrders() {
       const { data } = await supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(200)
       this.orders = data || []; return this.orders
