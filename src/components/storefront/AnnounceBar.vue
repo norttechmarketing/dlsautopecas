@@ -14,6 +14,7 @@
 import { STORE } from '../../lib/store'
 const pct = Math.round(STORE.pixDiscount * 100)
 const MSGS = [
+  { t: 'Jogue o DLS Hill Climb e ganhe até 10% OFF', i: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/>' },
   { t: `Ganhe ${pct}% OFF pagando com PIX`, i: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>' },
   { t: `Parcele em até ${STORE.maxInstallments}x sem juros no cartão`, i: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/>' },
   { t: `Garantia de ${STORE.warrantyMonths} meses em todas as peças`, i: '<path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6z"/><path d="m9 12 2 2 4-4"/>' },

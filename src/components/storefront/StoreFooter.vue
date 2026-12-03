@@ -43,7 +43,7 @@
       </div>
     </div>
 
-    <a :href="wa" target="_blank" rel="noopener" class="wa-float" aria-label="Fale conosco no WhatsApp"><svg viewBox="0 0 24 24" fill="currentColor"><path :d="WA_ICON"/></svg><span>Fale conosco</span></a>
+    <a v-if="$route.path !== '/jogo'" :href="wa" target="_blank" rel="noopener" class="wa-float" aria-label="Fale conosco no WhatsApp"><svg viewBox="0 0 24 24" fill="currentColor"><path :d="WA_ICON"/></svg><span>Fale conosco</span></a>
 
     <div class="container pay-strip">
       <div class="ps-b"><span class="ps-k">Formas de pagamento</span>

@@ -107,3 +107,15 @@ export async function vehicleOptions() {
     return DEMO.products.flatMap(p => p.compatibilities || []).map(c => { const [a, b] = String(c.anos || '').split('-'); return { marca: c.marca, modelo: c.modelo, ano_ini: +a || null, ano_fim: +(b || a) || null } })
   }
 }
+
+// ===== Cupons do jogo =====
+export async function claimGameCoupon(name, phone, distance) {
+  const { data, error } = await supabase.rpc('claim_game_coupon', { p_name: name, p_phone: phone, p_distance: Math.floor(distance) })
+  if (error) throw new Error(error.message)
+  return data?.[0]
+}
+export async function checkCoupon(code) {
+  const { data, error } = await supabase.rpc('check_coupon', { p_code: code })
+  if (error) throw new Error(error.message)
+  return data ? Number(data) : 0
+}

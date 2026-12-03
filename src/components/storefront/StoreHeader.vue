@@ -69,6 +69,10 @@
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
             Compre Pelo Whatsapp
           </a>
+          <router-link to="/jogo" class="nav-link game-link">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3M15.5 12h.01M18 13.5h.01"/></svg>
+            Jogue e ganhe <span class="gl-badge">até 10% OFF</span>
+          </router-link>
         </div>
       </div>
     </nav>
@@ -432,4 +436,6 @@ const handleSearch = () => {
 }
 .brand-img{display:block;height:46px;width:auto}
 @media (max-width:700px){.brand-img{height:34px}}
+.game-link .gl-badge{margin-left:6px;padding:2px 8px;border-radius:99px;background:#ffc53d;color:#1a1200;font-size:.68rem;font-weight:900;letter-spacing:.02em;animation:glb 2s ease-in-out infinite}
+@keyframes glb{50%{transform:scale(1.08)}}
 </style>

@@ -15,6 +15,7 @@ const router = createRouter({
     { path: '/produto/:slug', name: 'product', component: ProductDetailView },
     { path: '/carrinho', name: 'cart', component: CartView },
     { path: '/checkout', name: 'checkout', component: CheckoutView },
+    { path: '/jogo', name: 'jogo', component: () => import('../views/Storefront/GameView.vue'), meta: { title: 'DLS Hill Climb — Jogue e ganhe desconto' } },
     { path: '/entrar', name: 'login', component: AuthView },
     { path: '/admin/login', name: 'admin-login', component: () => import('../views/Admin/LoginAdminView.vue') },
     {

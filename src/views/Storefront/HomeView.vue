@@ -34,6 +34,26 @@
       <div v-for="(b, i) in perks" :key="b.t" class="perk" v-reveal="i"><span v-html="b.i"></span><div><strong>{{ b.t }}</strong><small>{{ b.d }}</small></div></div>
     </section>
 
+    <!-- Jogo -->
+    <section class="wrap">
+      <RouterLink to="/jogo" class="gp" v-reveal>
+        <div class="gp-t">
+          <span class="gp-k"><i></i>Novo · Jogue e ganhe</span>
+          <h2><em>DLS</em> Hill Climb</h2>
+          <p>Suba o morro com a picape da DLS. <b>Quanto mais longe você chegar, maior o desconto</b>, que vale de verdade na loja.</p>
+          <div class="gp-tiers"><span v-for="t in [[200, 3], [500, 5], [1000, 8], [2000, 10]]" :key="t[0]"><b>{{ t[1] }}%</b>{{ t[0] }} m</span></div>
+          <span class="gp-btn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Jogar agora</span>
+        </div>
+        <div class="gp-art" aria-hidden="true">
+          <svg viewBox="0 0 400 220"><defs><linearGradient id="gps" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fae7c"/><stop offset="1" stop-color="#f4d58d"/></linearGradient></defs>
+            <path class="gp-hill" d="M0 170 Q60 120 120 150 T240 120 T400 140 V220 H0Z" fill="#7a5232"/><path class="gp-hill" d="M0 170 Q60 120 120 150 T240 120 T400 140" fill="none" stroke="#2fbf62" stroke-width="7"/>
+            <g class="gp-car"><rect x="-40" y="-20" width="36" height="16" rx="3" fill="#00a859"/><path d="M-6 -4V-34H12L24 -18H40V-4Z" fill="#00a859"/><path d="M-2 -30H10L19 -19H-2Z" fill="#bfe9ff"/><rect x="-42" y="-6" width="84" height="8" rx="3" fill="#0b1a12"/><circle class="gp-w" cx="-26" cy="6" r="11" fill="#151515" stroke="#c9d1d3" stroke-width="4" stroke-dasharray="6 4"/><circle class="gp-w" cx="28" cy="6" r="11" fill="#151515" stroke="#c9d1d3" stroke-width="4" stroke-dasharray="6 4"/></g>
+            <g transform="translate(300 118)"><rect x="-2" y="-60" width="4" height="60" fill="#e9eef0"/><path d="M2 -60 L62 -50 L2 -40Z" fill="#ffc53d"/><text x="28" y="-46" font-size="11" font-weight="900" text-anchor="middle" fill="#1a1200">10% OFF</text></g>
+          </svg>
+        </div>
+      </RouterLink>
+    </section>
+
     <!-- Galeria de veículos -->
     <section class="fleet wrap">
       <div class="sec-h" v-reveal><div><h2>Feito para quem roda pesado</h2><p>Peças para manter caminhões e picapes na estrada, na terra e no trabalho</p></div></div>
@@ -484,4 +504,25 @@ onBeforeUnmount(() => clearInterval(t))
   .fl-i img{transform:none;filter:none}.fl-t p,.fl-go{max-height:80px;opacity:1;transform:none;margin-top:8px}
 }
 @media (prefers-reduced-motion:reduce){.fl-i,.fl-i img{transition:none}}
+
+/* ===== Chamada do jogo ===== */
+.gp{position:relative;display:grid;grid-template-columns:1.1fr 1fr;align-items:center;gap:20px;margin-top:40px;padding:34px 40px;border-radius:26px;overflow:hidden;color:#fff;text-decoration:none;background:radial-gradient(700px 360px at 90% 10%,rgba(255,197,61,.25),transparent 60%),radial-gradient(700px 400px at 0% 100%,rgba(0,168,89,.35),transparent 60%),#0b1a12;box-shadow:0 24px 60px -30px rgba(0,0,0,.7);transition:transform .4s}
+.gp:hover{transform:translateY(-4px)}
+.gp-k{display:inline-flex;align-items:center;gap:8px;font-size:.75rem;font-weight:900;text-transform:uppercase;letter-spacing:.08em;color:#ffc53d}
+.gp-k i{width:8px;height:8px;border-radius:50%;background:#ffc53d;animation:pd 1.6s infinite}
+.gp h2{font-size:clamp(2rem,4.4vw,3.4rem);font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:-.03em;line-height:1;margin:10px 0}
+.gp h2 em{font-style:inherit;background:linear-gradient(90deg,#2ee88a,#ffc53d);-webkit-background-clip:text;background-clip:text;color:transparent}
+.gp p{opacity:.88;max-width:460px}.gp p b{color:#2ee88a}
+.gp-tiers{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 22px}
+.gp-tiers span{display:flex;align-items:baseline;gap:6px;padding:7px 12px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);font-size:.8rem;font-weight:700}
+.gp-tiers b{font-size:1.1rem;font-weight:900;color:#2ee88a}.gp-tiers span:last-child b{color:#ffc53d}
+.gp-btn{display:inline-flex;align-items:center;gap:8px;height:52px;padding:0 28px;border-radius:99px;background:linear-gradient(180deg,#ffd35a,#ffb800);color:#1a1200;font-weight:900;text-transform:uppercase;letter-spacing:.04em;box-shadow:0 12px 30px -10px rgba(255,184,0,.7)}
+.gp-btn svg{width:20px;height:20px}
+.gp-art svg{width:100%;height:auto;border-radius:18px;background:linear-gradient(#0e3b2a,#4fae7c 60%,#f4d58d)}
+.gp-car{animation:gpcar 3.2s ease-in-out infinite;transform-box:fill-box}
+@keyframes gpcar{0%{transform:translate(60px,128px) rotate(-8deg)}50%{transform:translate(190px,112px) rotate(6deg)}100%{transform:translate(60px,128px) rotate(-8deg)}}
+.gp-w{animation:spin .6s linear infinite;transform-box:fill-box;transform-origin:center}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (max-width:800px){.gp{grid-template-columns:1fr;padding:26px 22px}.gp-art{order:-1}}
+@media (prefers-reduced-motion:reduce){.gp-car,.gp-w{animation:none}}
 </style>

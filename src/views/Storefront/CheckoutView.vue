@@ -68,11 +68,11 @@
                 <input type="radio" name="pay" :value="m.k" v-model="pay">
                 <span class="pay-ic" v-html="m.i"></span>
                 <span><b>{{ m.t }}</b><small>{{ m.d }}</small></span>
-                <strong>{{ brl(m.k === 'pix' || m.k === 'deposito' ? pix(cart.cartTotal) : cart.cartTotal) }}</strong>
+                <strong>{{ brl((m.k === 'pix' || m.k === 'deposito' ? pix(cart.cartTotal) : cart.cartTotal) - cpDisc) }}</strong>
               </label>
             </div>
             <div v-if="pay === 'cartao'" class="field inst"><label for="inst">Parcelamento</label>
-              <select id="inst" v-model.number="parc"><option v-for="n in maxParc" :key="n" :value="n">{{ n }}x de {{ brl(Math.round(cart.cartTotal / n * 100) / 100) }} sem juros</option></select></div>
+              <select id="inst" v-model.number="parc"><option v-for="n in maxParc" :key="n" :value="n">{{ n }}x de {{ brl(Math.round((cart.cartTotal - cpDisc) / n * 100) / 100) }} sem juros</option></select></div>
           </section>
 
           <p v-if="err" class="err" role="alert">{{ err }}</p>
@@ -85,8 +85,18 @@
           <ul><li v-for="it in cart.items" :key="it.id"><span class="q">{{ it.quantity }}×</span><span class="n">{{ it.name }}</span><span>{{ brl(it.price * it.quantity) }}</span></li></ul>
           <div class="row"><span>Subtotal</span><span>{{ brl(cart.cartTotal) }}</span></div>
           <div v-if="disc" class="row g"><span>Desconto {{ pay === 'pix' ? 'PIX' : 'depósito' }}</span><span>− {{ brl(disc) }}</span></div>
+          <div v-if="cpPct" class="row g"><span>Cupom {{ cpCode }} ({{ cpPct }}%)</span><span>− {{ brl(cpDisc) }}</span></div>
           <div class="row"><span>Frete</span><span>A combinar</span></div>
-          <div class="tot"><span>Total</span><strong>{{ brl(cart.cartTotal - disc) }}</strong></div>
+          <div class="tot"><span>Total</span><strong>{{ brl(cart.cartTotal - disc - cpDisc) }}</strong></div>
+          <div class="cpn">
+            <template v-if="cpPct"><span class="cpn-ok">✓ Cupom {{ cpCode }} aplicado</span><button type="button" @click="removeCp">Remover</button></template>
+            <template v-else>
+              <input v-model="cpInput" placeholder="Cupom de desconto" aria-label="Cupom de desconto" @keydown.enter.prevent="applyCp">
+              <button type="button" :disabled="cpBusy || !cpInput" @click="applyCp">{{ cpBusy ? '...' : 'Aplicar' }}</button>
+            </template>
+            <small v-if="cpMsg" class="cpn-msg">{{ cpMsg }}</small>
+            <RouterLink v-if="!cpPct" to="/jogo" class="cpn-game">🎮 Ainda não tem cupom? Jogue e ganhe até 10% OFF</RouterLink>
+          </div>
           <p class="safe">🔒 Seus dados são protegidos e usados só para este pedido.</p>
         </aside>
       </div>
@@ -95,6 +105,8 @@
 </template>
 
 <script setup>
+import { checkCoupon } from '../../services/supabase'
+import { getSavedCoupon, saveCoupon } from '../../lib/coupon'
 import CardPayment from '../../components/checkout/CardPayment.vue'
 import { reactive, ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
@@ -116,7 +128,19 @@ const methods = [
 ]
 const disc = computed(() => (pay.value === 'pix' || pay.value === 'deposito') ? Math.round((cart.cartTotal - pix(cart.cartTotal)) * 100) / 100 : 0)
 const parc = ref(1)
-const maxParc = computed(() => installments(cart.cartTotal).n)
+const maxParc = computed(() => installments(cart.cartTotal - cpDisc.value).n)
+// cupom (validado de novo no servidor ao criar o pedido)
+const cpInput = ref(''), cpCode = ref(''), cpPct = ref(0), cpBusy = ref(false), cpMsg = ref('')
+const cpDisc = computed(() => cpPct.value ? Math.round(cart.cartTotal * cpPct.value) / 100 : 0)
+async function applyCp(code) {
+  const c = String(typeof code === 'string' ? code : cpInput.value).trim().toUpperCase(); if (!c) return
+  cpBusy.value = true; cpMsg.value = ''
+  try { const p = await checkCoupon(c); if (p) { cpCode.value = c; cpPct.value = p; saveCoupon({ code: c, percent: p }) } else { cpMsg.value = 'Cupom inválido, expirado ou já utilizado.'; if (code) saveCoupon(null) } }
+  catch { cpMsg.value = 'Não foi possível validar o cupom agora.' }
+  cpBusy.value = false
+}
+const removeCp = () => { cpCode.value = ''; cpPct.value = 0; cpInput.value = ''; saveCoupon(null) }
+onMounted(() => { const s = getSavedCoupon(); if (s?.code) applyCp(s.code) })
 const payText = computed(() => ({ pix: 'O frete é combinado à parte com nossa equipe.', deposito: 'Nossa equipe envia os dados bancários e o valor do frete.', cartao: 'O frete é combinado à parte com nossa equipe.', boleto: 'O frete é combinado à parte com nossa equipe.' })[pay.value])
 const payInfo = computed(() => orders.payment)
 const copied = ref(false)
@@ -145,7 +169,7 @@ const valid = () => {
 }
 const submit = async () => {
   err.value = valid(); if (err.value) return
-  const ok = await orders.createOrder({ customer: { name: f.name, email: f.email, phone: f.phone, doc: f.doc }, address: { ...a }, items: cart.items.map(i => ({ product_id: i.id, quantity: i.quantity })), payment_method: pay.value, installments: pay.value === 'cartao' ? parc.value : 1 })
+  const ok = await orders.createOrder({ customer: { name: f.name, email: f.email, phone: f.phone, doc: f.doc }, address: { ...a }, items: cart.items.map(i => ({ product_id: i.id, quantity: i.quantity })), payment_method: pay.value, installments: pay.value === 'cartao' ? parc.value : 1, coupon: cpPct.value ? cpCode.value : null })
   if (ok) { done.value = orders.lastOrder; scrollTo({ top: 0, behavior: 'smooth' }) } else err.value = orders.error
 }
 onMounted(() => { if (!cart.items.length) router.replace('/carrinho'); if (auth.user) { f.name = auth.user.full_name || ''; f.email = auth.user.email || '' } })
@@ -193,4 +217,11 @@ onMounted(() => { if (!cart.items.length) router.replace('/carrinho'); if (auth.
 .copy{display:flex;gap:8px;width:100%}.copy input{flex:1;min-width:0;height:46px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;font:500 .8rem monospace;color:var(--ink);background:var(--card)}
 .small{font-size:.8rem}
 .inst{margin-top:14px;display:flex;flex-direction:column;gap:6px}
+.cpn{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
+.cpn input{flex:1;min-width:0;height:42px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;font:inherit;text-transform:uppercase}
+.cpn input:focus{outline:none;border-color:var(--g)}
+.cpn button{height:42px;padding:0 14px;border-radius:10px;border:0;background:#0b1a12;color:#fff;font-weight:800;cursor:pointer}.cpn button:disabled{opacity:.5}
+.cpn-ok{flex:1;align-self:center;color:var(--g-d);font-weight:800;font-size:.88rem}
+.cpn-msg{width:100%;color:#b42318;font-size:.8rem}
+.cpn-game{width:100%;font-size:.8rem;font-weight:700;color:var(--g-d);text-decoration:none}.cpn-game:hover{text-decoration:underline}
 </style>

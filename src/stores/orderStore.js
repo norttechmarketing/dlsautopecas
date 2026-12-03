@@ -15,7 +15,8 @@ export const useOrderStore = defineStore('order', {
           p_customer: orderData.customer || { name: orderData.full_name || orderData.name, email: orderData.email, phone: orderData.phone, cpf: orderData.cpf },
           p_address: orderData.address || orderData.shipping_address || {},
           p_items: items,
-          p_payment: orderData.payment_method || 'pix'
+          p_payment: orderData.payment_method || 'pix',
+          ...(orderData.coupon ? { p_coupon: orderData.coupon } : {})
         })
         if (error) throw error
         this.lastOrder = { id: data[0].order_id, code: data[0].order_code, total: Number(data[0].order_total) }
