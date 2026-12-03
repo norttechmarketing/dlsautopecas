@@ -34,6 +34,17 @@
       <div v-for="(b, i) in perks" :key="b.t" class="perk" v-reveal="i"><span v-html="b.i"></span><div><strong>{{ b.t }}</strong><small>{{ b.d }}</small></div></div>
     </section>
 
+    <!-- Galeria de veículos -->
+    <section class="fleet wrap">
+      <div class="sec-h" v-reveal><div><h2>Feito para quem roda pesado</h2><p>Peças para manter caminhões e picapes na estrada, na terra e no trabalho</p></div></div>
+      <div class="fl" @mouseleave="flA = 0">
+        <RouterLink v-for="(c, i) in FLEET" :key="i" to="/catalogo" class="fl-i" :class="{ on: flA === i }" v-reveal="i" @mouseenter="flA = i" @focus="flA = i">
+          <img :src="c.img" :alt="c.t" loading="lazy" decoding="async">
+          <div class="fl-t"><span class="fl-n">0{{ i + 1 }}</span><h3>{{ c.t }}</h3><p>{{ c.d }}</p><span class="fl-go">Ver peças <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div>
+        </RouterLink>
+      </div>
+    </section>
+
     <!-- Categorias -->
     <section class="sec wrap">
       <div class="sec-h" v-reveal><div><h2>Soluções para o seu diesel</h2><p>Escolha a categoria e encontre a peça certa</p></div>
@@ -154,6 +165,17 @@ import { STORE, waLink, WA_HELLO } from '../../lib/store'
 import bannerCapo from '../../assets/banner-capo.webp'
 import bannerDif from '../../assets/banner-diferencial.webp'
 import bannerPick from '../../assets/banner-pickup.webp'
+import fr1 from '../../assets/frota-1.webp'
+import fr2 from '../../assets/frota-2.webp'
+import fr3 from '../../assets/frota-3.webp'
+import fr4 from '../../assets/frota-4.webp'
+const FLEET = [
+  { img: fr1, t: 'Linha pesada', d: 'Caminhões e cavalos mecânicos que não podem parar.' },
+  { img: fr2, t: 'Picapes', d: 'Força e desempenho para o trabalho e a estrada.' },
+  { img: fr3, t: 'Off-road', d: 'Suspensão, turbo e motor para encarar a terra.' },
+  { img: fr4, t: 'Utilitários', d: 'Peças revisadas, com nota fiscal e garantia.' }
+]
+const flA = ref(0)
 
 const router = useRouter()
 const loading = ref(true), featured = ref([]), latest = ref([]), cats = ref([]), rail = ref(null)
@@ -436,4 +458,30 @@ onBeforeUnmount(() => clearInterval(t))
 .qa.open .qa-a{grid-template-rows:1fr}.qa-a>div{overflow:hidden}
 .qa-a p{padding:0 22px 22px 58px;color:var(--ink-2);line-height:1.65}
 @media (max-width:900px){.faq{grid-template-columns:1fr;gap:28px}.faq-l{position:static}.qa-a p{padding-left:22px}}
+
+/* ===== Galeria de veículos (expande no hover) ===== */
+.fleet{margin-top:56px}
+.fl{display:flex;gap:14px;height:min(560px,70vh)}
+.fl-i{position:relative;flex:1;min-width:0;border-radius:22px;overflow:hidden;color:#fff;isolation:isolate;transition:flex 0.7s cubic-bezier(.2,.7,.2,1),opacity .7s,transform .7s}
+.fl-i.on{flex:2.8}
+.fl-i img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.08);transition:transform 1.4s cubic-bezier(.2,.7,.2,1),filter .7s;filter:saturate(.85) brightness(.85)}
+.fl-i.on img{transform:scale(1);filter:none}
+.fl-i::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(0deg,rgba(0,0,0,.82) 0%,rgba(0,0,0,.15) 45%,rgba(0,0,0,0) 70%)}
+.fl-i::after{content:"";position:absolute;inset:0;z-index:3;border-radius:inherit;box-shadow:inset 0 0 0 0 #2ee88a;transition:box-shadow .5s}
+.fl-i.on::after{box-shadow:inset 0 0 0 2px rgba(46,232,138,.75)}
+.fl-t{position:absolute;left:22px;right:22px;bottom:22px;z-index:2}
+.fl-n{font-size:.8rem;font-weight:800;color:#2ee88a;letter-spacing:.1em}
+.fl-t h3{font-size:clamp(1.15rem,1.8vw,1.8rem);font-weight:800;letter-spacing:-.01em;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fl-t p,.fl-go{max-height:0;opacity:0;overflow:hidden;transform:translateY(10px);transition:max-height .6s,opacity .5s,transform .6s cubic-bezier(.2,.7,.2,1)}
+.fl-t p{font-size:.95rem;opacity:0;max-width:340px}
+.fl-go{display:inline-flex;align-items:center;gap:8px;margin-top:14px;padding:10px 16px;border-radius:999px;background:#00a859;font-weight:800;font-size:.85rem}
+.fl-go svg{width:16px;height:16px}
+.fl-i.on .fl-t p{max-height:80px;opacity:.9;transform:none;margin-top:8px;transition-delay:.15s}
+.fl-i.on .fl-go{max-height:50px;opacity:1;transform:none;transition-delay:.25s}
+@media (max-width:760px){
+  .fl{height:auto;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:4px}.fl::-webkit-scrollbar{display:none}
+  .fl-i,.fl-i.on{flex:0 0 78%;aspect-ratio:2/3;scroll-snap-align:center}
+  .fl-i img{transform:none;filter:none}.fl-t p,.fl-go{max-height:80px;opacity:1;transform:none;margin-top:8px}
+}
+@media (prefers-reduced-motion:reduce){.fl-i,.fl-i img{transition:none}}
 </style>
