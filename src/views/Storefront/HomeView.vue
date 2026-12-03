@@ -44,13 +44,7 @@
           <div class="gp-tiers"><span v-for="t in [[200, 3], [500, 5], [1000, 8], [2000, 10]]" :key="t[0]"><b>{{ t[1] }}%</b>{{ t[0] }} m</span></div>
           <span class="gp-btn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Jogar agora</span>
         </div>
-        <div class="gp-art" aria-hidden="true">
-          <svg viewBox="0 0 400 220"><defs><linearGradient id="gps" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fae7c"/><stop offset="1" stop-color="#f4d58d"/></linearGradient></defs>
-            <path class="gp-hill" d="M0 170 Q60 120 120 150 T240 120 T400 140 V220 H0Z" fill="#7a5232"/><path class="gp-hill" d="M0 170 Q60 120 120 150 T240 120 T400 140" fill="none" stroke="#2fbf62" stroke-width="7"/>
-            <g class="gp-car"><rect x="-40" y="-20" width="36" height="16" rx="3" fill="#00a859"/><path d="M-6 -4V-34H12L24 -18H40V-4Z" fill="#00a859"/><path d="M-2 -30H10L19 -19H-2Z" fill="#bfe9ff"/><rect x="-42" y="-6" width="84" height="8" rx="3" fill="#0b1a12"/><circle class="gp-w" cx="-26" cy="6" r="11" fill="#151515" stroke="#c9d1d3" stroke-width="4" stroke-dasharray="6 4"/><circle class="gp-w" cx="28" cy="6" r="11" fill="#151515" stroke="#c9d1d3" stroke-width="4" stroke-dasharray="6 4"/></g>
-            <g transform="translate(300 118)"><rect x="-2" y="-60" width="4" height="60" fill="#e9eef0"/><path d="M2 -60 L62 -50 L2 -40Z" fill="#ffc53d"/><text x="28" y="-46" font-size="11" font-weight="900" text-anchor="middle" fill="#1a1200">10% OFF</text></g>
-          </svg>
-        </div>
+        <div class="gp-art"><img :src="jogoCapa" :srcset="`${jogoCapaSm} 800w, ${jogoCapa} 1600w`" sizes="(max-width: 800px) 90vw, 560px" alt="Picape verde subindo o morro no jogo DLS Hill Climb" width="1600" height="900" loading="lazy" decoding="async"></div>
       </RouterLink>
     </section>
 
@@ -185,6 +179,8 @@ import { STORE, waLink, WA_HELLO } from '../../lib/store'
 import bannerCapo from '../../assets/banner-capo.webp'
 import bannerDif from '../../assets/banner-diferencial.webp'
 import bannerPick from '../../assets/banner-pickup.webp'
+import jogoCapa from '../../assets/jogo-capa.webp'
+import jogoCapaSm from '../../assets/jogo-capa-sm.webp'
 import fr1 from '../../assets/frota-1.webp'
 import fr2 from '../../assets/frota-2.webp'
 import fr3 from '../../assets/frota-3.webp'
@@ -525,4 +521,9 @@ onBeforeUnmount(() => clearInterval(t))
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (max-width:800px){.gp{grid-template-columns:1fr;padding:26px 22px}.gp-art{order:-1}}
 @media (prefers-reduced-motion:reduce){.gp-car,.gp-w{animation:none}}
+.gp-art img{display:block;width:100%;height:auto;border-radius:18px;box-shadow:0 24px 50px -20px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.12);transform:perspective(900px) rotateY(-7deg);transition:transform .6s cubic-bezier(.2,.7,.2,1);animation:gpf 5s ease-in-out infinite}
+.gp:hover .gp-art img{transform:perspective(900px) rotateY(0) scale(1.03)}
+@keyframes gpf{50%{translate:0 -8px}}
+@media (max-width:800px){.gp-art img{transform:none}}
+@media (prefers-reduced-motion:reduce){.gp-art img{animation:none}}
 </style>
