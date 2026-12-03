@@ -92,12 +92,53 @@
       <div v-if="!loading && !latest.length" class="empty"><h3>Catálogo em atualização</h3><p>Em breve novas peças por aqui.</p></div>
     </section>
 
-    <!-- Atendimento -->
-    <section class="help wrap">
-      <div class="help-in" v-reveal>
-        <div><h2>Não achou a peça?</h2><p>Nossa equipe procura no estoque e te responde com preço e disponibilidade.</p></div>
-        <a v-if="wa" :href="wa" target="_blank" rel="noopener" class="btn btn-wa"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg>Falar no WhatsApp</a>
-        <RouterLink v-else to="/catalogo" class="btn btn-buy">Ver catálogo completo</RouterLink>
+    <!-- Depoimentos -->
+    <section v-if="reviews.length" class="tst">
+      <div class="wrap tst-h" v-reveal>
+        <div><span class="chip">Quem compra, recomenda</span><h2>O que nossos clientes dizem</h2></div>
+        <div class="tst-score"><b>{{ avg.toFixed(1).replace('.', ',') }}</b><div><span class="stars">{{ '★'.repeat(Math.round(avg)) }}</span><small>{{ reviews.length }} avaliação{{ reviews.length > 1 ? 'ões' : '' }} de clientes</small></div></div>
+      </div>
+      <div v-if="reviews.length >= 4" class="mq" v-reveal>
+        <div v-for="(row, r) in rows" :key="r" class="mq-row" :class="{ rev: r === 1 }">
+          <div class="mq-track" :style="{ '--dur': Math.max(30, row.length * 9) + 's' }">
+            <template v-for="k in 2" :key="k">
+              <article v-for="t in row" :key="k + '-' + t.id" class="tc" :aria-hidden="k === 2 ? 'true' : null">
+                <span class="tc-q" aria-hidden="true">“</span>
+                <div class="stars">{{ '★'.repeat(t.rating) }}</div>
+                <p>{{ t.text }}</p>
+                <div class="tc-who"><img v-if="t.photo_url" :src="t.photo_url" alt="" loading="lazy"><span v-else class="av">{{ ini(t.name) }}</span><div><b>{{ t.name }}</b><small>{{ [t.vehicle, t.city].filter(Boolean).join(' · ') }}</small></div></div>
+              </article>
+            </template>
+          </div>
+        </div>
+      </div>
+      <div v-else class="wrap tst-grid">
+        <article v-for="(t, i) in reviews" :key="t.id" class="tc" v-reveal="i">
+          <span class="tc-q" aria-hidden="true">“</span><div class="stars">{{ '★'.repeat(t.rating) }}</div><p>{{ t.text }}</p>
+          <div class="tc-who"><img v-if="t.photo_url" :src="t.photo_url" alt="" loading="lazy"><span v-else class="av">{{ ini(t.name) }}</span><div><b>{{ t.name }}</b><small>{{ [t.vehicle, t.city].filter(Boolean).join(' · ') }}</small></div></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="faq wrap">
+      <div class="faq-l" v-reveal>
+        <span class="chip">Dúvidas frequentes</span>
+        <h2>Tudo o que você precisa saber antes de comprar</h2>
+        <p>Não encontrou sua resposta? Nossa equipe responde rápido no WhatsApp.</p>
+        <div class="faq-cta">
+          <div class="pulse-dot" aria-hidden="true"></div>
+          <div><b>Atendimento especializado em diesel</b><small>Envie o modelo e o ano do veículo que a gente confirma a peça.</small></div>
+          <a v-if="wa" :href="wa" target="_blank" rel="noopener" class="btn btn-wa"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg>Falar no WhatsApp</a>
+        </div>
+      </div>
+      <div class="faq-r">
+        <div v-for="(q, i) in FAQ" :key="i" class="qa" :class="{ open: openQ === i }" v-reveal="i % 4">
+          <button :id="'q' + i" :aria-expanded="openQ === i" :aria-controls="'a' + i" @click="openQ = openQ === i ? -1 : i">
+            <span class="qa-n">{{ String(i + 1).padStart(2, '0') }}</span><span class="qa-t">{{ q.q }}</span><span class="qa-x" aria-hidden="true"></span>
+          </button>
+          <div :id="'a' + i" class="qa-a" role="region" :aria-labelledby="'q' + i"><div><p>{{ q.a }}</p></div></div>
+        </div>
       </div>
     </section>
   </div>
@@ -108,7 +149,7 @@ import VehicleFinder from '../../components/storefront/VehicleFinder.vue'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import ProductCard from '../../components/storefront/ProductCard.vue'
-import { listProducts, listCategories, listBanners } from '../../services/supabase'
+import { listProducts, listCategories, listBanners, listTestimonials } from '../../services/supabase'
 import { STORE, waLink, WA_HELLO } from '../../lib/store'
 import bannerCapo from '../../assets/banner-capo.webp'
 import bannerDif from '../../assets/banner-diferencial.webp'
@@ -142,6 +183,29 @@ const CAT_IMG = { turbo: IMG('turbina'), 'injecao-diesel': IMG('bico-injetor'), 
 const CAT_SUB = { motor: 'que mantêm o motor rodando', 'injecao-diesel': 'bicos, bombas e common rail', turbo: 'turbinas e componentes', cambio: 'que aguentam o trabalho pesado', suspensao: 'para rodar firme na estrada', freios: 'segurança em cada parada', eletrica: 'sensores, motores e chicotes', arrefecimento: 'intercoolers e radiadores' }
 const catRail = ref(null)
 const slide = (el, d) => el?.scrollBy({ left: d * el.clientWidth * 0.8, behavior: 'smooth' })
+const reviews = ref([]), openQ = ref(0)
+const avg = computed(() => reviews.value.reduce((s, t) => s + t.rating, 0) / (reviews.value.length || 1))
+const rows = computed(() => { const a = reviews.value; const h = Math.ceil(a.length / 2); return a.length >= 8 ? [a.slice(0, h), a.slice(h)] : [a] })
+const ini = n => String(n || '?').split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase()
+const pct = Math.round(STORE.pixDiscount * 100)
+const FAQ = [
+  { q: 'Como sei se a peça serve no meu veículo?', a: 'Use a busca "Qual é o seu veículo?" no topo da página: escolha montadora, modelo e ano e mostramos só as peças compatíveis. Cada produto também traz o código OEM e a tabela de compatibilidade. Se ficar qualquer dúvida, mande o modelo e o ano no WhatsApp que nossa equipe confirma antes da compra.' },
+  { q: 'As peças são novas ou usadas?', a: 'Trabalhamos com peças novas e usadas revisadas. A condição aparece em destaque em cada produto. As usadas são conferidas uma a uma antes do envio.' },
+  { q: 'As peças têm garantia?', a: `Sim. Todas as peças têm ${STORE.warrantyMonths} meses de garantia e saem com lacre de segurança. Basta guardar a nota fiscal e manter o lacre intacto.` },
+  { q: 'Vocês emitem nota fiscal?', a: 'Sim, todos os pedidos saem com nota fiscal.' },
+  { q: 'Quais são as formas de pagamento?', a: `PIX e depósito com ${pct}% de desconto, cartão de crédito em até ${STORE.maxInstallments}x sem juros (parcela mínima de R$ ${STORE.minInstallment}) e boleto. O pagamento com cartão é feito aqui mesmo no site, processado com segurança pelo Asaas.` },
+  { q: 'Em quanto tempo o pagamento é confirmado?', a: 'PIX e cartão são confirmados na hora. Boleto leva até 3 dias úteis para compensar. Assim que o pagamento é confirmado, começamos a separar o seu pedido.' },
+  { q: 'Como funciona o frete?', a: 'Enviamos para todo o Brasil com embalagem reforçada. Depois do pedido, nossa equipe entra em contato para combinar a melhor opção de frete para a sua região.' },
+  { q: 'Posso desistir da compra?', a: 'Sim. Pelo Código de Defesa do Consumidor, compras feitas pela internet podem ser canceladas em até 7 dias após o recebimento. Fale com a gente pelo WhatsApp para iniciar a devolução.' },
+  { q: 'É seguro comprar no site?', a: 'Sim. O site é protegido com criptografia (SSL) e os pagamentos são processados pelo Asaas, instituição de pagamento autorizada. Os dados do seu cartão vão direto para o Asaas e não ficam salvos na loja.' }
+]
+// SEO: perguntas frequentes para o Google
+function faqSchema() {
+  if (document.getElementById('faq-ld')) return
+  const el = document.createElement('script'); el.type = 'application/ld+json'; el.id = 'faq-ld'
+  el.textContent = JSON.stringify({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ.map(f => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) })
+  document.head.appendChild(el)
+}
 const trust = ['Peças conferidas antes do envio', 'Nota fiscal em todos os pedidos', 'Lacre de segurança e garantia', 'Atendimento especializado em diesel']
 const ART = d => `<svg viewBox="0 0 300 300" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`
 const promos = [
@@ -158,6 +222,7 @@ const scroll = d => rail.value?.scrollBy({ left: d * rail.value.clientWidth * 0.
 const find = () => router.push({ path: '/catalogo', query: Object.fromEntries(Object.entries({ maker: fMaker.value, category: fCat.value, search: fQ.value.trim() }).filter(([, v]) => v)) })
 
 onMounted(async () => {
+  faqSchema(); listTestimonials().then(r => (reviews.value = r))
   t = setInterval(() => { if (!pause.value && !document.hidden) go(cur.value + 1) }, DUR)
   try {
     const [f, l, c, bn] = await Promise.all([listProducts({ featured: 1 }), listProducts({ sort: 'newest' }), listCategories(), listBanners()])
@@ -322,4 +387,53 @@ onBeforeUnmount(() => clearInterval(t))
 .cc-ic{top:22%;color:var(--g)}.cc-t small{color:var(--ink-2)}
 .cc-go{background:#0b1a12;color:#fff}
 .cc:hover{border-color:var(--g)}
+
+/* ===== Depoimentos ===== */
+.tst{position:relative;background:radial-gradient(1200px 500px at 15% 0%,rgba(0,168,89,.22),transparent 60%),#0b1a12;color:#fff;padding:72px 0;margin:48px 0;overflow:hidden}
+.tst-h{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:34px}
+.tst .chip{background:rgba(0,168,89,.2);color:#7dffb7}
+.tst h2{font-size:clamp(1.6rem,3vw,2.5rem);font-weight:800;letter-spacing:-.02em;margin-top:12px}
+.tst-score{display:flex;align-items:center;gap:14px;padding:14px 20px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.tst-score>b{font-size:2.6rem;font-weight:800;line-height:1}.tst-score small{display:block;font-size:.8rem;opacity:.75}
+.stars{color:#ffc53d;letter-spacing:2px;font-size:1rem}
+.mq{display:grid;gap:22px;mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+.mq-track{display:flex;gap:22px;width:max-content;animation:mq var(--dur,40s) linear infinite}
+.mq-row.rev .mq-track{animation-direction:reverse}
+.mq:hover .mq-track{animation-play-state:paused}
+@keyframes mq{to{transform:translateX(calc(-50% - 11px))}}
+.tc{position:relative;width:min(380px,82vw);flex:none;padding:26px 24px 22px;border-radius:20px;background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(6px);display:flex;flex-direction:column;gap:12px;transition:transform .35s,border-color .35s,background .35s}
+.tc:hover{transform:translateY(-6px);border-color:rgba(46,232,138,.55);background:linear-gradient(160deg,rgba(0,168,89,.18),rgba(255,255,255,.04))}
+.tc-q{position:absolute;top:-8px;right:18px;font:800 5.5rem/1 Georgia,serif;color:#00a859;opacity:.35}
+.tc p{font-size:.95rem;line-height:1.6;opacity:.92;flex:1}
+.tc-who{display:flex;align-items:center;gap:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)}
+.tc-who img,.av{width:42px;height:42px;border-radius:50%;object-fit:cover;flex:none}
+.av{display:grid;place-items:center;background:linear-gradient(135deg,#00c96b,#00813f);font-weight:800;font-size:.85rem}
+.tc-who small{display:block;font-size:.78rem;opacity:.65}
+.tst-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:22px}.tst-grid .tc{width:auto}
+@media (prefers-reduced-motion:reduce){.mq-track{animation:none;flex-wrap:wrap;width:auto}}
+
+/* ===== FAQ ===== */
+.faq{display:grid;grid-template-columns:.85fr 1.15fr;gap:56px;align-items:start;margin:72px auto}
+.faq-l{position:sticky;top:110px}
+.faq-l h2{font-size:clamp(1.6rem,2.8vw,2.4rem);font-weight:800;letter-spacing:-.02em;line-height:1.12;margin:14px 0 12px}
+.faq-l>p{color:var(--ink-2)}
+.faq-cta{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:center;margin-top:26px;padding:22px;border-radius:18px;background:#0b1a12;color:#fff}
+.faq-cta b{display:block}.faq-cta small{opacity:.75;font-size:.85rem}
+.faq-cta .btn{grid-column:1/-1;margin-top:12px;justify-content:center}.faq-cta .btn svg{width:20px;height:20px}
+.pulse-dot{width:12px;height:12px;border-radius:50%;background:#2ee88a;box-shadow:0 0 0 0 rgba(46,232,138,.6);animation:pd 1.8s infinite}
+@keyframes pd{70%{box-shadow:0 0 0 12px rgba(46,232,138,0)}100%{box-shadow:0 0 0 0 rgba(46,232,138,0)}}
+.faq-r{display:grid;gap:12px}
+.qa{border:1px solid var(--line);border-radius:16px;background:var(--card);transition:border-color .3s,box-shadow .3s,background .3s}
+.qa.open{border-color:var(--g);box-shadow:0 14px 34px -20px rgba(0,120,60,.45)}
+.qa button{width:100%;display:flex;align-items:center;gap:16px;padding:20px 22px;background:none;border:0;cursor:pointer;text-align:left;font:inherit;color:var(--ink)}
+.qa-n{font-size:.78rem;font-weight:800;color:var(--g);font-variant-numeric:tabular-nums}
+.qa-t{flex:1;font-weight:700;font-size:1.02rem}
+.qa-x{position:relative;width:32px;height:32px;border-radius:50%;background:var(--g-bg);flex:none;transition:background .3s,transform .4s cubic-bezier(.2,.7,.2,1)}
+.qa-x::before,.qa-x::after{content:"";position:absolute;left:50%;top:50%;width:12px;height:2px;margin:-1px 0 0 -6px;background:var(--g-d);border-radius:2px;transition:transform .4s cubic-bezier(.2,.7,.2,1),background .3s}
+.qa-x::after{transform:rotate(90deg)}
+.qa.open .qa-x{background:var(--g);transform:rotate(180deg)}.qa.open .qa-x::before,.qa.open .qa-x::after{background:#fff}.qa.open .qa-x::after{transform:rotate(0)}
+.qa-a{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s cubic-bezier(.2,.7,.2,1)}
+.qa.open .qa-a{grid-template-rows:1fr}.qa-a>div{overflow:hidden}
+.qa-a p{padding:0 22px 22px 58px;color:var(--ink-2);line-height:1.65}
+@media (max-width:900px){.faq{grid-template-columns:1fr;gap:28px}.faq-l{position:static}.qa-a p{padding-left:22px}}
 </style>

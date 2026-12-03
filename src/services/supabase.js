@@ -77,6 +77,10 @@ export async function listBrands() {
   try { const { data, error } = await fast(supabase.from('brands').select('id, name').order('name')); if (error) throw error; return data } catch { return DEMO.brands }
 }
 
+export async function listTestimonials() {
+  try { const { data } = await fast(supabase.from('testimonials').select('id, name, city, vehicle, text, rating, photo_url').eq('active', true).order('sort').limit(30))
+  return data || [] } catch { return [] }
+}
 export async function listBanners() {
   try { const { data } = await fast(supabase.from('banners').select('id, title, image_desktop, image_mobile, link').order('sort'))
   return data || [] } catch { return [] }

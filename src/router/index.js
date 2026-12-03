@@ -26,6 +26,7 @@ const router = createRouter({
         { path: 'dashboard', name: 'admin-dashboard', component: () => import('../views/Admin/DashboardView.vue') },
         { path: 'pedidos', name: 'admin-orders', component: () => import('../views/Admin/OrdersView.vue') },
         { path: 'produtos', name: 'admin-products', component: () => import('../views/Admin/ProductsView.vue') },
+        { path: 'depoimentos', name: 'admin-testimonials', component: () => import('../views/Admin/TestimonialsView.vue') },
         { path: 'banners', name: 'admin-banners', component: () => import('../views/Admin/BannersView.vue') },
         { path: 'clientes', name: 'admin-customers', component: () => import('../views/Admin/CustomersView.vue') },
       ],
