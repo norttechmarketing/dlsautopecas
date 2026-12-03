@@ -21,6 +21,8 @@
       <!-- CAPA -->
       <transition name="fade">
         <div v-if="phase === 'cover'" class="cover">
+          <div class="cv-grid">
+          <figure class="cv-art"><img :src="capa" :srcset="`${capaSm} 800w, ${capa} 1600w`" sizes="(max-width: 860px) 90vw, 560px" alt="Picape verde subindo o morro" width="1600" height="900" fetchpriority="high"><span class="cv-glow"></span></figure>
           <div class="cv-in">
             <span class="cv-tag"><i></i>Jogue e ganhe desconto de verdade</span>
             <h1><span>DLS</span> Hill Climb</h1>
@@ -31,6 +33,7 @@
             <button class="play" @click="start"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Jogar agora</button>
             <p class="ctrl"><kbd>→</kbd> ou <kbd>D</kbd> acelera · <kbd>←</kbd> ou <kbd>A</kbd> freia · no celular, use os botões na tela</p>
             <p v-if="best" class="best">Seu recorde: <b>{{ best }} m</b></p>
+          </div>
           </div>
         </div>
       </transition>
@@ -80,6 +83,8 @@
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { createGame, step, draw, TIERS, tierFor } from '../../game/hillclimb'
 import { claimGameCoupon } from '../../services/supabase'
+import capa from '../../assets/jogo-capa.webp'
+import capaSm from '../../assets/jogo-capa-sm.webp'
 import { saveCoupon, getSavedCoupon } from '../../lib/coupon'
 
 const cv = ref(null), stage = ref(null), phase = ref('cover'), g = ref(null), fuel = ref(100), copied = ref(false)
@@ -202,4 +207,15 @@ kbd{display:inline-block;padding:1px 7px;border-radius:6px;background:rgba(255,2
 .fade-enter-active,.fade-leave-active{transition:opacity .35s}.fade-enter-from,.fade-leave-to{opacity:0}
 @media (max-width:640px){.stage{height:calc(100svh - 120px);border-radius:18px}.tiers{grid-template-columns:repeat(2,1fr)}.pad{height:86px;padding:0 20px}.pad span{display:none}.hud>div{padding:6px 10px}.h-fuel,.h-next{min-width:130px}.h-dist b{font-size:1.5rem}}
 @media (prefers-reduced-motion:reduce){.play,.tiers li{animation:none}}
+.cv-grid{display:grid;grid-template-columns:1.05fr 1fr;gap:36px;align-items:center;width:min(1120px,100%);text-align:left}
+.cv-grid .cv-in{max-width:none}.cv-grid .cover p,.cv-grid p{margin-left:0}
+.cv-grid .tiers{margin:22px 0;max-width:none}
+.cv-art{position:relative;margin:0;order:2;border-radius:22px;overflow:visible;animation:art-in .9s cubic-bezier(.2,.8,.2,1) both}
+.cv-art img{display:block;width:100%;height:auto;border-radius:22px;box-shadow:0 30px 60px -20px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.12);transform:perspective(900px) rotateY(-8deg) rotateX(3deg);transition:transform .6s cubic-bezier(.2,.7,.2,1);animation:float 5s ease-in-out infinite}
+.cv-art:hover img{transform:perspective(900px) rotateY(0) rotateX(0) scale(1.02)}
+.cv-glow{position:absolute;inset:12% 8% -6%;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,rgba(46,232,138,.45),transparent);filter:blur(30px)}
+@keyframes float{50%{translate:0 -10px}}
+@keyframes art-in{from{opacity:0;transform:translateX(40px) scale(.95)}}
+@media (max-width:860px){.cv-grid{grid-template-columns:1fr;gap:18px;text-align:center}.cv-art{order:0;max-width:440px;margin:0 auto}.cv-art img{transform:none}.cv-grid .tiers{margin:18px auto}}
+@media (prefers-reduced-motion:reduce){.cv-art,.cv-art img{animation:none}}
 </style>
