@@ -1,23 +1,40 @@
 <template>
   <div class="home">
     <!-- Banners promocionais -->
-    <section class="bn" @mouseenter="pause = true" @mouseleave="pause = false" aria-roledescription="carrossel" aria-label="Promoções">
+    <section ref="hero" class="bn" @mouseenter="pause = true" @mouseleave="pause = false; hero.style.setProperty('--mx', 0); hero.style.setProperty('--my', 0)" @mousemove="tilt" aria-roledescription="carrossel" aria-label="Promoções">
       <div class="bn-track" :style="`transform:translateX(${-cur * 100}%)`" @touchstart.passive="ts = $event.touches[0].clientX" @touchend.passive="swipe($event.changedTouches[0].clientX)">
         <!-- banners cadastrados no painel (imagem) -->
         <RouterLink v-for="b in dbBanners" :key="'db' + b.id" :to="b.link || '/catalogo'" class="bn-slide img" :class="{ 'has-m': b.image_mobile }" :aria-label="b.title">
           <picture><source v-if="b.image_mobile" media="(max-width:700px)" :srcset="b.image_mobile"><img :src="b.image_desktop" :alt="b.title"></picture>
         </RouterLink>
-        <!-- banners padrão da loja -->
-        <RouterLink v-for="(b, i) in dbBanners.length ? [] : promos" :key="i" :to="b.to" class="bn-slide promo" :class="b.tone" :style="b.bg ? `background-image:url(${b.bg})` : ''">
-          <div class="wrap bn-in">
-            <div class="bn-tx">
-              <span class="bn-tag">{{ b.tag }}</span>
-              <h2 :class="{ h1: i === 0 }"><span>{{ b.l1 }}</span><b>{{ b.l2 }}</b></h2>
+        <!-- banners padrão da loja (hero) -->
+        <RouterLink v-for="(b, i) in dbBanners.length ? [] : HERO" :key="b.k" :to="b.to" class="bn-slide hx" :class="['hxs-' + b.k, { on: cur === i }]">
+          <div class="hx-bg">
+            <img v-if="b.bg" :src="b.bg" alt="" class="hx-photo" :class="b.fit" :loading="i ? 'lazy' : 'eager'" :fetchpriority="i ? null : 'high'">
+          </div>
+          <span class="hx-grid" aria-hidden="true"></span>
+          <span class="hx-sweep" aria-hidden="true"></span>
+          <span class="hx-big" aria-hidden="true">{{ b.big }}</span>
+          <div class="wrap hx-in">
+            <div class="hx-tx">
+              <span class="hx-tag"><i></i>{{ b.tag }}</span>
+              <h2><span>{{ b.l1 }}</span><b>{{ b.l2 }}</b></h2>
               <p>{{ b.text }}</p>
-              <span class="bn-cta">{{ b.cta }} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+              <div class="hx-ctas">
+                <span class="hx-cta">{{ b.cta }}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+                <span v-if="b.cta2" class="hx-cta2">{{ b.cta2 }}</span>
+              </div>
+              <ul v-if="b.proofs" class="hx-proofs"><li v-for="pf in b.proofs" :key="pf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 13l4 4L19 7"/></svg>{{ pf }}</li></ul>
             </div>
-            <div v-if="b.s2" class="bn-seal" aria-hidden="true"><small>{{ b.s1 }}</small><strong>{{ b.s2 }}</strong><em>{{ b.s3 }}</em></div>
-            <div class="bn-art" aria-hidden="true" v-html="b.art"></div>
+            <div class="hx-art" aria-hidden="true">
+              <template v-if="b.k === 'parts'">
+                <img v-for="(pt, j) in PARTS" :key="pt" :src="pt" alt="" class="hx-part" :class="'p' + j" loading="lazy">
+                <span class="hx-orb"></span>
+              </template>
+              <div v-else-if="b.k === 'pix'" class="hx-seal"><small>Pagando no</small><strong>PIX</strong><em>{{ pct }}% OFF</em></div>
+              <div v-else-if="b.k === 'game'" class="hx-game"><img :src="jogoCapaSm" alt="" loading="lazy"><span class="hx-game-b">ATÉ 10% OFF</span></div>
+              <div v-else-if="b.k === 'truck'" class="hx-badge"><b>{{ STORE.warrantyMonths }}</b><span>meses de<br>garantia</span></div>
+            </div>
           </div>
         </RouterLink>
       </div>
@@ -258,13 +275,17 @@ function faqSchema() {
 }
 const trust = ['Peças conferidas antes do envio', 'Nota fiscal em todos os pedidos', 'Lacre de segurança e garantia', 'Atendimento especializado em diesel']
 const ART = d => `<svg viewBox="0 0 300 300" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`
-const promos = [
-  { tone: 'photo', bg: bannerCapo, tag: 'Peças originais usadas', l1: 'Lataria e peças', l2: 'com procedência', text: 'Peças conferidas, com nota fiscal e garantia de 3 meses. Envio para todo o Brasil.', cta: 'Ver catálogo', to: '/catalogo', s1: '', s2: '', s3: '', art: '' },
-  { tone: 'pd', bg: bannerDif, tag: 'Ofertas da semana', l1: 'Peças diesel', l2: 'com preço de verdade', text: 'Seleção de peças revisadas com o melhor custo-benefício da linha pesada.', cta: 'Ver ofertas', to: '/catalogo?sort=relevance', s1: 'Pagando no PIX', s2: `${Math.round(STORE.pixDiscount * 100)}%`, s3: 'OFF', art: ART('<circle cx="150" cy="150" r="88"/><circle cx="150" cy="150" r="30"/><path d="M150 40v34M150 226v34M40 150h34M226 150h34M72 72l24 24M204 204l24 24M72 228l24-24M204 96l24-24"/>') },
-  { tone: 'pd', bg: bannerPick, tag: 'Pague no PIX', l1: `${Math.round(STORE.pixDiscount * 100)}% de desconto`, l2: 'em todo o site', text: 'Desconto à vista no PIX ou depósito, em qualquer peça e sem valor mínimo.', cta: 'Aproveitar agora', to: '/catalogo', s1: 'Desconto', s2: `${Math.round(STORE.pixDiscount * 100)}%`, s3: 'NO PIX', art: ART('<path d="M150 50 50 150l100 100 100-100z"/><path d="m110 150 40-40 40 40-40 40z"/>') }
+const HERO = [
+  { k: 'truck', bg: fr1, fit: 'side', big: 'DIESEL', tag: 'Linha pesada · Diesel', l1: 'Peças diesel', l2: 'com procedência', text: 'Turbinas, bicos injetores, bombas, câmbio e muito mais. Revisadas, com nota fiscal e garantia.', cta: 'Ver catálogo', cta2: 'Buscar pelo meu veículo', to: '/catalogo', proofs: ['Nota fiscal', 'Garantia com lacre', 'Envio para todo o Brasil'] },
+  { k: 'parts', big: 'PEÇAS', tag: 'Todas as categorias', l1: 'Câmbio, suspensão,', l2: 'freios e elétrica', text: 'Encontre a peça certa para o seu caminhão ou picape, conferida uma a uma antes do envio.', cta: 'Explorar categorias', to: '/catalogo' },
+  { k: 'pix', bg: bannerPick, fit: 'full', big: 'PIX', tag: 'Pague no PIX', l1: `${Math.round(STORE.pixDiscount * 100)}% OFF`, l2: 'em todo o site', text: `Desconto à vista no PIX ou depósito em qualquer peça. Ou parcele em até ${STORE.maxInstallments}x sem juros no cartão.`, cta: 'Aproveitar agora', to: '/catalogo' },
+  { k: 'game', big: 'GAME', tag: 'Novo · Jogue e ganhe', l1: 'Ganhe até', l2: '10% de desconto', text: 'Suba o morro com a picape da DLS. Quanto mais longe você chegar, maior o desconto na loja.', cta: 'Jogar agora', to: '/jogo' }
 ]
+const PARTS = ['cambio', 'freios', 'suspensao', 'eletrica'].map(n => `${import.meta.env.BASE_URL}hero/${n}.webp`)
+const hero = ref(null)
+const tilt = e => { const r = hero.value.getBoundingClientRect(); hero.value.style.setProperty('--mx', ((e.clientX - r.left) / r.width - 0.5).toFixed(3)); hero.value.style.setProperty('--my', ((e.clientY - r.top) / r.height - 0.5).toFixed(3)) }
 const dbBanners = ref([])
-const total = computed(() => dbBanners.value.length || promos.length)
+const total = computed(() => dbBanners.value.length || HERO.length)
 const DUR = 5500, cur = ref(0), pause = ref(false); let t, ts = 0
 const go = i => { cur.value = (i + total.value) % total.value }
 const swipe = x => { if (Math.abs(x - ts) > 40) go(cur.value + (x < ts ? 1 : -1)) }
@@ -552,4 +573,79 @@ onBeforeUnmount(() => clearInterval(t))
 .top-rk.r1{background:linear-gradient(135deg,#ffd35a,#ffa600);color:#3a2600}.top-rk.r2{background:linear-gradient(135deg,#e9eef0,#aeb8bc);color:#1d2629}.top-rk.r3{background:linear-gradient(135deg,#e7a06a,#b0642b)}
 .vf-sec{margin-top:32px}
 @media (max-width:700px){.vf-sec{margin-top:20px}}
+
+/* ===== HERO ===== */
+.hx{position:relative;height:clamp(460px,40vw,660px);color:#fff;isolation:isolate;background:radial-gradient(900px 600px at 78% 40%,rgba(0,168,89,.28),transparent 60%),linear-gradient(115deg,#06100b 0%,#0b1a12 45%,#0f2a1b 100%)}
+.hx-bg{position:absolute;inset:0;z-index:-2;overflow:hidden}
+.hx-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.12);transition:transform 7s cubic-bezier(.2,.7,.2,1)}
+.hx-photo.side{left:auto;width:62%;object-position:center 40%;-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 38%);mask-image:linear-gradient(90deg,transparent 0%,#000 38%)}
+.hx-photo.full{object-position:right center}
+.hxs-pix .hx-bg::after,.hxs-truck .hx-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,16,11,.95) 0%,rgba(6,16,11,.7) 38%,rgba(6,16,11,.05) 70%),linear-gradient(0deg,rgba(6,16,11,.7),transparent 35%)}
+.hx.on .hx-photo{transform:scale(1)}
+.hx-grid{position:absolute;inset:0;z-index:-1;opacity:.35;background-image:linear-gradient(rgba(46,232,138,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(46,232,138,.07) 1px,transparent 1px);background-size:56px 56px;-webkit-mask-image:radial-gradient(ellipse at 70% 50%,#000 10%,transparent 70%);mask-image:radial-gradient(ellipse at 70% 50%,#000 10%,transparent 70%)}
+.hx-sweep{position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.14) 50%,transparent 60%);transform:translateX(-100%)}
+.hx.on .hx-sweep{animation:hx-sweep 1.6s cubic-bezier(.4,0,.2,1) .35s}
+@keyframes hx-sweep{to{transform:translateX(100%)}}
+.hx-big{position:absolute;right:-1vw;bottom:-3.2vw;z-index:-1;font:900 italic clamp(7rem,19vw,19rem)/1 Inter,system-ui,sans-serif;letter-spacing:-.05em;color:transparent;-webkit-text-stroke:2px rgba(46,232,138,.18);white-space:nowrap;transform:translate(calc(var(--mx,0) * -30px),calc(var(--my,0) * -14px));transition:transform .4s ease-out}
+.hx.on .hx-big{animation:hx-big 1.2s cubic-bezier(.2,.8,.2,1)}
+@keyframes hx-big{from{opacity:0;translate:12% 0}}
+.hx-in{position:relative;height:100%;display:grid;grid-template-columns:1.1fr 1fr;align-items:center;gap:32px}
+.hx-tx{max-width:620px}
+.hx-tx>*{opacity:0;transform:translateY(26px)}
+.hx.on .hx-tx>*{animation:hx-up .8s cubic-bezier(.2,.8,.2,1) forwards}
+.hx.on .hx-tx>:nth-child(2){animation-delay:.1s}.hx.on .hx-tx>:nth-child(3){animation-delay:.2s}.hx.on .hx-tx>:nth-child(4){animation-delay:.3s}.hx.on .hx-tx>:nth-child(5){animation-delay:.42s}
+@keyframes hx-up{to{opacity:1;transform:none}}
+.hx-tag{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:99px;background:rgba(46,232,138,.12);border:1px solid rgba(46,232,138,.35);color:#7dffb7;font-size:.76rem;font-weight:900;letter-spacing:.1em;text-transform:uppercase}
+.hx-tag i{width:8px;height:8px;border-radius:50%;background:#2ee88a;animation:pd 1.6s infinite}
+.hx h2{margin:18px 0 14px;font-weight:900;letter-spacing:-.035em;line-height:.95;text-transform:uppercase}
+.hx h2 span{display:block;font-size:clamp(2.1rem,4.6vw,4.4rem)}
+.hx h2 b{display:block;font-size:clamp(2.1rem,4.6vw,4.4rem);font-style:italic;background:linear-gradient(90deg,#2ee88a,#b8f25a 55%,#ffc53d);-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.1em}
+.hxs-pix h2 span{font-size:clamp(3.4rem,8vw,7.4rem);color:#ffc53d}
+.hx p{font-size:clamp(.98rem,1.3vw,1.15rem);line-height:1.55;opacity:.85;max-width:520px}
+.hx-ctas{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+.hx-cta{position:relative;display:inline-flex;align-items:center;gap:10px;height:56px;padding:0 28px;border-radius:14px;background:linear-gradient(180deg,#2ee88a,#00a859);color:#04220f;font-weight:900;font-size:1rem;overflow:hidden;box-shadow:0 14px 34px -12px rgba(0,168,89,.8);transition:transform .25s,box-shadow .25s}
+.hx-cta::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 30%,rgba(255,255,255,.45) 50%,transparent 70%);transform:translateX(-120%);animation:hx-shine 3.2s ease-in-out 1.2s infinite}
+@keyframes hx-shine{40%,100%{transform:translateX(120%)}}
+.hx-cta svg{width:20px;height:20px;transition:transform .25s}
+.hx:hover .hx-cta{transform:translateY(-2px);box-shadow:0 18px 40px -12px rgba(0,168,89,.95)}.hx:hover .hx-cta svg{transform:translateX(4px)}
+.hxs-pix .hx-cta,.hxs-game .hx-cta{background:linear-gradient(180deg,#ffd35a,#ffb800);color:#1a1200;box-shadow:0 14px 34px -12px rgba(255,184,0,.8)}
+.hx-cta2{display:inline-flex;align-items:center;height:56px;padding:0 22px;border-radius:14px;border:1.5px solid rgba(255,255,255,.25);font-weight:800;background:rgba(255,255,255,.05);backdrop-filter:blur(4px)}
+.hx-proofs{list-style:none;display:flex;flex-wrap:wrap;gap:8px 18px;margin:22px 0 0;padding:0;font-size:.85rem;font-weight:700;opacity:.9}
+.hx-proofs li{display:flex;align-items:center;gap:6px}.hx-proofs svg{width:16px;height:16px;color:#2ee88a}
+.hx-art{position:relative;height:100%;display:grid;place-items:center;transform:translate(calc(var(--mx,0) * 22px),calc(var(--my,0) * 16px));transition:transform .4s ease-out}
+/* peças flutuando */
+.hx-part{position:absolute;width:clamp(120px,15vw,230px);filter:drop-shadow(0 24px 30px rgba(0,0,0,.55));opacity:0}
+.hx.on .hx-part{animation:hx-in-part .9s cubic-bezier(.2,.9,.3,1.2) forwards,hx-float 5s ease-in-out infinite}
+.hx-part.p0{left:2%;top:10%;--r:-8deg}.hx-part.p1{right:2%;top:4%;--r:10deg;width:clamp(110px,13vw,200px)}
+.hx-part.p2{left:16%;bottom:2%;--r:-22deg;width:clamp(90px,10vw,160px)}.hx-part.p3{right:10%;bottom:6%;--r:6deg}
+.hx.on .hx-part.p1{animation-delay:.12s,.9s}.hx.on .hx-part.p2{animation-delay:.24s,1.4s}.hx.on .hx-part.p3{animation-delay:.36s,.5s}
+@keyframes hx-in-part{from{opacity:0;transform:translateY(60px) scale(.6) rotate(var(--r))}to{opacity:1;transform:rotate(var(--r))}}
+@keyframes hx-float{50%{translate:0 -14px}}
+.hx-orb{position:absolute;width:62%;aspect-ratio:1;border-radius:50%;z-index:-1;background:radial-gradient(circle,rgba(46,232,138,.35),transparent 65%);filter:blur(10px);animation:hx-orb 4s ease-in-out infinite}
+@keyframes hx-orb{50%{transform:scale(1.12);opacity:.7}}
+/* selo PIX */
+.hx-seal{justify-self:end;margin-right:6%;display:grid;place-items:center;align-content:center;width:clamp(150px,15vw,220px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 30% 25%,#ff6b5f,#d7263d 60%,#9e1022);color:#fff;text-align:center;box-shadow:0 0 0 10px rgba(215,38,61,.22),0 24px 50px -16px rgba(0,0,0,.7);transform:rotate(-10deg) scale(0)}
+.hx.on .hx-seal{animation:hx-seal .8s cubic-bezier(.3,1.5,.5,1) .35s forwards}
+@keyframes hx-seal{to{transform:rotate(-10deg) scale(1)}}
+.hx-seal small{font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:.1em}.hx-seal strong{font-size:clamp(2.6rem,4vw,3.6rem);font-weight:900;line-height:1}.hx-seal em{font-style:normal;font-weight:900;font-size:1.05rem;color:#ffd35a}
+/* jogo */
+.hx-game{position:relative;width:min(100%,520px);transform:perspective(1000px) rotateY(-12deg) rotateX(4deg);opacity:0}
+.hx.on .hx-game{animation:hx-game .9s cubic-bezier(.2,.8,.2,1) .2s forwards}
+@keyframes hx-game{from{opacity:0;translate:60px 0}to{opacity:1;translate:0}}
+.hx-game img{width:100%;border-radius:20px;display:block;box-shadow:0 30px 60px -20px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.12)}
+.hx-game-b{position:absolute;top:-16px;right:-12px;padding:10px 16px;border-radius:12px;background:linear-gradient(180deg,#ffd35a,#ffb800);color:#1a1200;font-weight:900;box-shadow:0 12px 26px -8px rgba(255,184,0,.8);transform:rotate(6deg);animation:glb 2s ease-in-out infinite}
+/* selo garantia */
+.hx-badge{justify-self:end;align-self:end;margin:0 4% 14%;display:flex;align-items:center;gap:12px;padding:14px 20px;border-radius:18px;background:rgba(6,20,13,.6);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(10px);opacity:0}
+.hx.on .hx-badge{animation:hx-up .8s cubic-bezier(.2,.8,.2,1) .6s forwards}
+.hx-badge b{font-size:2.6rem;font-weight:900;color:#2ee88a;line-height:1}.hx-badge span{font-size:.85rem;font-weight:700;line-height:1.2}
+@media (max-width:900px){
+  .hx{height:auto;min-height:560px;padding:40px 0 70px}
+  .hx-in{grid-template-columns:1fr;gap:10px}
+  .hx-photo.side{width:100%;-webkit-mask-image:linear-gradient(0deg,#000 0%,transparent 75%);mask-image:linear-gradient(0deg,#000 0%,transparent 75%);opacity:.55}
+  .hx-art{height:220px;order:2}.hx-badge{display:none}.hx-seal{justify-self:center;margin:0;width:150px}
+  .hx-part{width:120px}.hx-part.p1{width:110px}.hx-part.p2{width:90px}.hx-part.p3{width:120px}
+  .hx-cta,.hx-cta2{height:52px}
+}
+@media (max-width:560px){.hx-cta2{display:none}.hx-big{bottom:auto;top:10px;font-size:8rem}.hx-game{transform:none}}
+@media (prefers-reduced-motion:reduce){.hx *,.hx-photo{animation:none!important;transition:none!important}.hx-tx>*,.hx-part,.hx-badge,.hx-game{opacity:1;transform:none}.hx-seal{transform:rotate(-10deg)}}
 </style>
