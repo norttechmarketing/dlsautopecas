@@ -108,7 +108,7 @@ const handleSearch = () => {
   color: #ffffff;
   display: flex;
   flex-direction: column;
-  border-radius: 0 0 1.25rem 1.25rem;
+  border-radius: 0;
   overflow: hidden;
   transition: background-color 0.3s ease;
 }
