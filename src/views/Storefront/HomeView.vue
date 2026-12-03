@@ -27,7 +27,7 @@
     </section>
 
     <!-- Busca por veículo -->
-    <section class="wrap"><VehicleFinder /></section>
+    <section class="wrap vf-sec"><VehicleFinder /></section>
 
     <!-- Benefícios -->
     <section class="perks wrap">
@@ -550,4 +550,6 @@ onBeforeUnmount(() => clearInterval(t))
 .top-i{position:relative}
 .top-rk{position:absolute;z-index:3;top:-10px;left:-8px;display:grid;place-items:center;min-width:42px;height:42px;padding:0 8px;border-radius:14px;background:#0b1a12;color:#fff;font-weight:900;font-size:1rem;box-shadow:0 8px 18px -6px rgba(0,0,0,.45);transform:rotate(-6deg)}
 .top-rk.r1{background:linear-gradient(135deg,#ffd35a,#ffa600);color:#3a2600}.top-rk.r2{background:linear-gradient(135deg,#e9eef0,#aeb8bc);color:#1d2629}.top-rk.r3{background:linear-gradient(135deg,#e7a06a,#b0642b)}
+.vf-sec{margin-top:32px}
+@media (max-width:700px){.vf-sec{margin-top:20px}}
 </style>
