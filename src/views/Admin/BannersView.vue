@@ -21,9 +21,9 @@
         <div class="body">
           <section class="a-card a-sec">
             <h3>Imagens</h3>
-            <div class="a-f"><label>Computador (1920 × 640) *</label>
+            <div class="a-f"><label>Computador (1920 × 640 px, proporção 3:1) *</label>
               <label class="up wide"><img v-if="f.image_desktop" :src="f.image_desktop" alt=""><span v-else>{{ busy === 'd' ? 'Enviando...' : 'Escolher imagem' }}</span><input type="file" accept="image/*" hidden @change="up($event, 'image_desktop', 'd')"></label></div>
-            <div class="a-f"><label>Celular (1080 × 1080, opcional)</label>
+            <div class="a-f"><label>Celular (1080 × 1080 px, quadrado, opcional)</label>
               <label class="up sq"><img v-if="f.image_mobile" :src="f.image_mobile" alt=""><span v-else>{{ busy === 'm' ? 'Enviando...' : 'Escolher imagem' }}</span><input type="file" accept="image/*" hidden @change="up($event, 'image_mobile', 'm')"></label></div>
           </section>
           <section class="a-card a-sec">

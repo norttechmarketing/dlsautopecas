@@ -4,7 +4,7 @@
     <section class="bn" @mouseenter="pause = true" @mouseleave="pause = false" aria-roledescription="carrossel" aria-label="Promoções">
       <div class="bn-track" :style="`transform:translateX(${-cur * 100}%)`" @touchstart.passive="ts = $event.touches[0].clientX" @touchend.passive="swipe($event.changedTouches[0].clientX)">
         <!-- banners cadastrados no painel (imagem) -->
-        <RouterLink v-for="b in dbBanners" :key="'db' + b.id" :to="b.link || '/catalogo'" class="bn-slide img" :aria-label="b.title">
+        <RouterLink v-for="b in dbBanners" :key="'db' + b.id" :to="b.link || '/catalogo'" class="bn-slide img" :class="{ 'has-m': b.image_mobile }" :aria-label="b.title">
           <picture><source v-if="b.image_mobile" media="(max-width:700px)" :srcset="b.image_mobile"><img :src="b.image_desktop" :alt="b.title"></picture>
         </RouterLink>
         <!-- banners padrão da loja -->
@@ -291,7 +291,8 @@ onBeforeUnmount(() => clearInterval(t))
 .bn{position:relative;overflow:hidden;background:#06140c}
 .bn-track{display:flex;transition:transform .8s var(--ease);will-change:transform}
 .bn-slide{flex:0 0 100%;display:block;text-decoration:none;position:relative;overflow:hidden}
-.bn-slide.img img{display:block;width:100%;height:auto;aspect-ratio:1920/520;object-fit:cover}
+.bn-slide.img img{display:block;width:100%;height:auto;aspect-ratio:3/1;object-fit:cover}
+@media (max-width:700px){.bn-slide.img.has-m img{aspect-ratio:1/1}}
 .promo{height:clamp(340px,33.4vw,640px)}
 .promo.g{background:radial-gradient(70% 140% at 85% 30%,#00d672 0,#00a859 35%,#00602f 75%,#003a1d 100%);color:#fff}
 .promo.y{background:radial-gradient(70% 140% at 85% 30%,#fff0a0 0,#ffd31a 35%,#ffb800 80%);color:#1a1200}
