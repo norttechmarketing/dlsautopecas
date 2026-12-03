@@ -34,6 +34,18 @@
       <div v-for="(b, i) in perks" :key="b.t" class="perk" v-reveal="i"><span v-html="b.i"></span><div><strong>{{ b.t }}</strong><small>{{ b.d }}</small></div></div>
     </section>
 
+    <!-- Mais vendidos -->
+    <section class="sec wrap top-sec">
+      <div class="sec-h" v-reveal><div><span class="top-k">🔥 {{ realTop ? 'Os favoritos dos clientes' : 'Selecionados pela DLS' }}</span><h2>{{ realTop ? 'Mais vendidos' : 'Peças em destaque' }}</h2><p>{{ realTop ? 'As peças que mais saíram do nosso estoque nos últimos meses' : 'Peças revisadas, com garantia e nota fiscal' }}</p></div><RouterLink to="/catalogo">Ver todas</RouterLink></div>
+      <div class="grid-p">
+        <template v-if="loading"><div v-for="n in 4" :key="n" class="skel" style="aspect-ratio:.62"></div></template>
+        <div v-for="(p, i) in top" v-else :key="p.id" class="top-i" v-reveal="i % 4">
+          <span v-if="p.sold" class="top-rk" :class="'r' + (i + 1)">#{{ i + 1 }}</span>
+          <ProductCard :product="p" />
+        </div>
+      </div>
+    </section>
+
     <!-- Jogo -->
     <section class="wrap">
       <RouterLink to="/jogo" class="gp" v-reveal>
@@ -174,7 +186,7 @@ import VehicleFinder from '../../components/storefront/VehicleFinder.vue'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import ProductCard from '../../components/storefront/ProductCard.vue'
-import { listProducts, listCategories, listBanners, listTestimonials } from '../../services/supabase'
+import { listProducts, listCategories, listBanners, listTestimonials, listBestSellers } from '../../services/supabase'
 import { STORE, waLink, WA_HELLO } from '../../lib/store'
 import bannerCapo from '../../assets/banner-capo.webp'
 import bannerDif from '../../assets/banner-diferencial.webp'
@@ -221,7 +233,7 @@ const CAT_IMG = { turbo: IMG('turbina'), 'injecao-diesel': IMG('bico-injetor'), 
 const CAT_SUB = { motor: 'que mantêm o motor rodando', 'injecao-diesel': 'bicos, bombas e common rail', turbo: 'turbinas e componentes', cambio: 'que aguentam o trabalho pesado', suspensao: 'para rodar firme na estrada', freios: 'segurança em cada parada', eletrica: 'sensores, motores e chicotes', arrefecimento: 'intercoolers e radiadores' }
 const catRail = ref(null)
 const slide = (el, d) => el?.scrollBy({ left: d * el.clientWidth * 0.8, behavior: 'smooth' })
-const reviews = ref([]), openQ = ref(0)
+const reviews = ref([]), openQ = ref(0), top = ref([]), realTop = ref(false)
 const avg = computed(() => reviews.value.reduce((s, t) => s + t.rating, 0) / (reviews.value.length || 1))
 const rows = computed(() => { const a = reviews.value; const h = Math.ceil(a.length / 2); return a.length >= 8 ? [a.slice(0, h), a.slice(h)] : [a] })
 const ini = n => String(n || '?').split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase()
@@ -263,8 +275,12 @@ onMounted(async () => {
   faqSchema(); listTestimonials().then(r => (reviews.value = r))
   t = setInterval(() => { if (!pause.value && !document.hidden) go(cur.value + 1) }, DUR)
   try {
-    const [f, l, c, bn] = await Promise.all([listProducts({ featured: 1 }), listProducts({ sort: 'newest' }), listCategories(), listBanners()])
+    const [f, l, c, bn, bs] = await Promise.all([listProducts({ featured: 1 }), listProducts({ sort: 'newest' }), listCategories(), listBanners(), listBestSellers(10)])
     dbBanners.value = bn
+    // mais vendidos reais; completa com destaques/novidades enquanto houver poucas vendas
+    realTop.value = bs.length >= 5
+    const seen = new Set(bs.map(p => p.id)), extra = [...f.results, ...l.results].filter(p => !seen.has(p.id) && seen.add(p.id))
+    top.value = [...bs, ...extra].slice(0, bs.length > 5 ? 10 : 5)
     featured.value = f.results; latest.value = l.results.slice(0, 8); cats.value = c
   } catch (e) { console.error(e) } finally { loading.value = false }
 })
@@ -526,4 +542,11 @@ onBeforeUnmount(() => clearInterval(t))
 @keyframes gpf{50%{translate:0 -8px}}
 @media (max-width:800px){.gp-art img{transform:none}}
 @media (prefers-reduced-motion:reduce){.gp-art img{animation:none}}
+
+/* ===== Mais vendidos ===== */
+.top-sec{margin-top:44px}
+.top-k{display:inline-block;font-size:.78rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--g-d);margin-bottom:6px}
+.top-i{position:relative}
+.top-rk{position:absolute;z-index:3;top:-10px;left:-8px;display:grid;place-items:center;min-width:42px;height:42px;padding:0 8px;border-radius:14px;background:#0b1a12;color:#fff;font-weight:900;font-size:1rem;box-shadow:0 8px 18px -6px rgba(0,0,0,.45);transform:rotate(-6deg)}
+.top-rk.r1{background:linear-gradient(135deg,#ffd35a,#ffa600);color:#3a2600}.top-rk.r2{background:linear-gradient(135deg,#e9eef0,#aeb8bc);color:#1d2629}.top-rk.r3{background:linear-gradient(135deg,#e7a06a,#b0642b)}
 </style>

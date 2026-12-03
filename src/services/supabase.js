@@ -119,3 +119,14 @@ export async function checkCoupon(code) {
   if (error) throw new Error(error.message)
   return data ? Number(data) : 0
 }
+
+// mais vendidos (pedidos pagos dos últimos 120 dias), na ordem de vendas
+export async function listBestSellers(limit = 8) {
+  try {
+    const { data: top, error } = await fast(supabase.rpc('best_sellers', { p_limit: limit }))
+    if (error || !top?.length) return []
+    const { data } = await fast(supabase.from('products').select(SELECT).eq('active', true).in('id', top.map(t => t.product_id)))
+    const byId = new Map((data || []).map(p => [p.id, p]))
+    return top.filter(t => byId.has(t.product_id)).map(t => ({ ...normalizeProduct(byId.get(t.product_id)), sold: Number(t.sold) }))
+  } catch { return [] }
+}
