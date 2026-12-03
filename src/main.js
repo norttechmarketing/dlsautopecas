@@ -40,3 +40,13 @@ app.use(createPinia())
 app.use(router)
 
 app.mount('#app')
+
+// abertura animada: some quando o site está pronto (mínimo ~2,2s para a animação completar)
+{
+  const sp = document.getElementById('splash')
+  if (sp) {
+    const min = matchMedia('(prefers-reduced-motion: reduce)').matches ? 300 : 2200
+    const wait = Math.max(0, min - performance.now())
+    router.isReady().then(() => setTimeout(() => { sp.classList.add('out'); setTimeout(() => sp.remove(), 800) }, wait))
+  }
+}

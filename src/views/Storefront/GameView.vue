@@ -10,6 +10,10 @@
         <div class="h-next" v-if="next"><span>Próximo: <b>{{ next.p }}% OFF</b> em {{ next.m }} m</span><i :style="{ width: nextPct + '%' }"></i></div>
         <div class="h-next done" v-else><span>🏆 Desconto máximo garantido!</span></div>
         <div v-if="won" class="h-won">{{ won.p }}% OFF garantido</div>
+        <div class="h-ctl">
+          <button v-if="left > 0" type="button" title="Recomeçar (usa 1 tentativa)" @click="restart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>Recomeçar <small>({{ left }})</small></span></button>
+          <button type="button" class="fin" title="Finalizar e ver meu desconto" @click="quit"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 3v18h2v-7h6l1 2h6V5h-7l-1-2z"/></svg><span>Finalizar</span></button>
+        </div>
       </div>
       <div v-if="phase === 'play'" class="pads">
         <button class="pad brk" aria-label="Freio / ré" @pointerdown.prevent="set('brake', true)" @pointerup="set('brake', false)" @pointerleave="set('brake', false)" @pointercancel="set('brake', false)">
@@ -44,7 +48,7 @@
       <transition name="fade">
         <div v-if="phase === 'over'" class="over">
           <div class="ov-card">
-            <span class="ov-k">{{ g.over === 'crash' ? 'Capotou!' : 'Acabou o combustível!' }}</span>
+            <span class="ov-k">{{ { crash: 'Capotou!', fuel: 'Acabou o combustível!', quit: 'Partida finalizada' }[g.over] }}</span>
             <h2>{{ g.dist.toLocaleString('pt-BR') }} m</h2>
             <p v-if="g.dist >= best && g.dist > 0" class="rec">Novo recorde!</p>
 
@@ -132,6 +136,8 @@ function end() {
     if (g.value.dist > best.value) { best.value = g.value.dist; try { localStorage.setItem('dls-hc-best', best.value) } catch {} }
   }, 700)
 }
+const quit = () => { if (phase.value !== 'play' || g.value.over) return; g.value.gas = g.value.brake = false; g.value.over = 'quit'; end() }
+const restart = () => { if (phase.value !== 'play') return; if (left.value > 0 && confirm(`Recomeçar usa 1 das suas tentativas de hoje (restam ${left.value}). Continuar?`)) start() }
 const set = (k, v) => { if (g.value && phase.value === 'play') g.value[k] = v }
 const KEYS = { ArrowRight: 'gas', KeyD: 'gas', ArrowUp: 'gas', ArrowLeft: 'brake', KeyA: 'brake', ArrowDown: 'brake' }
 const kd = e => { const k = KEYS[e.code]; if (!k) { if ((e.code === 'Space' || e.code === 'Enter') && phase.value !== 'play' && !e.target.closest('form')) { e.preventDefault(); start() } return } if (phase.value === 'play') { e.preventDefault(); set(k, true) } }
@@ -235,4 +241,10 @@ kbd{display:inline-block;padding:1px 7px;border-radius:6px;background:rgba(255,2
 .nomore b{color:#ffc53d}.nomore .btn-p{margin-top:6px}
 .nomore-s{color:#ffc53d;font-weight:700;font-size:.9rem;margin-top:10px}
 @media (max-width:860px){.cv-grid .tries{justify-content:center}.nomore{margin:0 auto}}
+.h-ctl{margin-left:auto;display:flex;gap:8px;padding:0!important;background:none!important;border:0!important;backdrop-filter:none!important}
+.h-ctl button{pointer-events:auto;display:inline-flex;align-items:center;gap:7px;height:44px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(6,20,13,.72);backdrop-filter:blur(6px);color:#fff;font:800 .8rem Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.04em;cursor:pointer;transition:background .2s,transform .1s}
+.h-ctl button:hover{background:rgba(6,20,13,.9)}.h-ctl button:active{transform:scale(.95)}
+.h-ctl svg{width:18px;height:18px}.h-ctl small{opacity:.7}
+.h-ctl .fin{background:linear-gradient(180deg,#ffd35a,#ffb800);color:#1a1200;border-color:transparent}.h-ctl .fin:hover{background:linear-gradient(180deg,#ffdc75,#ffc21a)}
+@media (max-width:640px){.h-ctl{position:absolute;right:0;top:0}.h-ctl span{display:none}.h-ctl button{width:44px;padding:0;justify-content:center}}
 </style>

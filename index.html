@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="">
+<html lang="pt-BR">
   <head>
     <meta charset="UTF-8">
     <link rel="icon" href="/favicon.ico" sizes="any">
@@ -9,8 +9,53 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DLS Auto Peças | Peças para linha Diesel em Joinville</title>
     <meta name="description" content="Peças para caminhões e linha Diesel: turbinas, bicos injetores, bombas, filtros e mais. Busque pelo seu veículo, pague no PIX com desconto ou parcele sem juros.">
+    <link rel="preload" as="image" href="/splash-logo.webp">
+    <style>
+      #splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow:hidden;background:radial-gradient(900px 520px at 50% 45%,#134a2c 0%,#0b1a12 62%,#06100b 100%);transition:opacity .55s ease,visibility .55s,transform .7s cubic-bezier(.7,0,.3,1)}
+      #splash.out{opacity:0;visibility:hidden;transform:scale(1.04)}
+      .sp-in{position:relative;width:min(440px,82vw);display:grid;justify-items:center;gap:26px}
+      .sp-logo{position:relative;width:100%;aspect-ratio:520/159}
+      .sp-logo>img{position:absolute;inset:0;width:100%;height:100%}
+      .sp-base{clip-path:inset(0 100% 0 0);animation:sp-wipe 1s cubic-bezier(.65,0,.25,1) .15s forwards,sp-drive 1s cubic-bezier(.2,.8,.2,1) .15s both}
+      @keyframes sp-wipe{to{clip-path:inset(0 0 0 0)}}
+      @keyframes sp-drive{from{transform:translateX(-46px);filter:blur(4px)}to{transform:none;filter:none}}
+      .sp-rc{position:absolute;left:82.5%;top:75.8%;width:12.7%;aspect-ratio:1;translate:-50% -50%}
+      .sp-rc img{width:100%;height:100%;display:block;transform:scale(0) rotate(-200deg);animation:sp-pop .6s cubic-bezier(.3,1.6,.5,1) .95s forwards,sp-spin 2.4s linear 1.55s infinite}
+      .sp-rc::before,.sp-rc::after{content:"";position:absolute;inset:-28%;border-radius:50%;border:2px solid rgba(46,232,138,.75);opacity:0;animation:sp-ring 1.6s ease-out 1.1s infinite}
+      .sp-rc::after{animation-delay:1.9s}
+      @keyframes sp-pop{to{transform:scale(1) rotate(0)}}
+      @keyframes sp-spin{to{transform:rotate(360deg)}}
+      @keyframes sp-ring{0%{opacity:.9;transform:scale(.6)}100%{opacity:0;transform:scale(1.9)}}
+      .sp-leaf{position:absolute;left:82.5%;top:75.8%;width:7px;height:7px;margin:-3.5px;border-radius:50% 0;background:#2ee88a;opacity:0;animation:sp-orbit 2.4s linear 1.2s infinite}
+      .sp-leaf:nth-of-type(2){animation-delay:2s;background:#7ed321}.sp-leaf:nth-of-type(3){animation-delay:2.8s;background:#b8f25a}
+      @keyframes sp-orbit{0%{opacity:0;transform:rotate(0) translateX(34px) rotate(0)}15%{opacity:1}85%{opacity:1}100%{opacity:0;transform:rotate(360deg) translateX(34px) rotate(-360deg)}}
+      .sp-road{position:absolute;left:-6%;right:-6%;bottom:-14px;height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,rgba(46,232,138,.85) 30%,rgba(46,232,138,.85) 70%,transparent);transform:scaleX(0);transform-origin:left;animation:sp-road .9s cubic-bezier(.65,0,.25,1) .25s forwards}
+      @keyframes sp-road{to{transform:scaleX(1)}}
+      .sp-dust{position:absolute;left:4%;bottom:-10px;width:9px;height:9px;border-radius:50%;background:rgba(160,110,60,.85);opacity:0;animation:sp-dust .9s ease-out .25s 2}
+      .sp-dust:nth-of-type(5){animation-delay:.4s;width:6px;height:6px}.sp-dust:nth-of-type(6){animation-delay:.55s}
+      @keyframes sp-dust{0%{opacity:1;transform:translate(0,0)}100%{opacity:0;transform:translate(-50px,-26px) scale(.3)}}
+      .sp-bar{width:min(220px,50vw);height:4px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden}
+      .sp-bar i{display:block;height:100%;width:40%;border-radius:9px;background:linear-gradient(90deg,#2ee88a,#7ed321);animation:sp-load 1.1s ease-in-out infinite}
+      @keyframes sp-load{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+      .sp-tag{color:#a9c9b6;font:700 .78rem/1 system-ui,-apple-system,Segoe UI,sans-serif;letter-spacing:.22em;text-transform:uppercase;opacity:0;animation:sp-fade .6s ease 1.2s forwards}
+      @keyframes sp-fade{to{opacity:1}}
+      @media (prefers-reduced-motion:reduce){#splash *{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
+    </style>
   </head>
   <body>
+    <div id="splash" role="status" aria-label="Carregando DLS Auto Peças">
+      <div class="sp-in">
+        <div class="sp-logo">
+          <img class="sp-base" src="/splash-logo.webp" alt="DLS Peças" width="520" height="159">
+          <span class="sp-leaf"></span><span class="sp-leaf"></span><span class="sp-leaf"></span>
+          <span class="sp-dust"></span><span class="sp-dust"></span><span class="sp-dust"></span>
+          <div class="sp-rc"><img src="/splash-recycle.webp" alt="" width="66" height="66"></div>
+          <span class="sp-road"></span>
+        </div>
+        <span class="sp-tag">Peças com procedência</span>
+        <div class="sp-bar"><i></i></div>
+      </div>
+    </div>
     <div id="app"></div>
     <script type="module" src="/src/main.js"></script>
   </body>
