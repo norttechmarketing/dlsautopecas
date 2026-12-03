@@ -201,7 +201,7 @@ const perks = [
   { t: 'Embalagem reforçada', d: 'envio para todo o Brasil', i: I('<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>') }
 ]
 const IMG = n => `${import.meta.env.BASE_URL}produtos/${n}.webp`
-const CAT_IMG = { turbo: IMG('turbina'), 'injecao-diesel': IMG('bico-injetor'), motor: IMG('filtro-oleo'), arrefecimento: IMG('intercooler'), filtros: IMG('filtro-ar') }
+const CAT_IMG = { turbo: IMG('turbina'), 'injecao-diesel': IMG('bico-injetor'), motor: IMG('filtro-oleo'), arrefecimento: IMG('intercooler'), filtros: IMG('filtro-ar'), cambio: IMG('cat-cambio'), suspensao: IMG('cat-suspensao'), freios: IMG('cat-freios'), eletrica: IMG('cat-eletrica') }
 const CAT_SUB = { motor: 'que mantêm o motor rodando', 'injecao-diesel': 'bicos, bombas e common rail', turbo: 'turbinas e componentes', cambio: 'que aguentam o trabalho pesado', suspensao: 'para rodar firme na estrada', freios: 'segurança em cada parada', eletrica: 'sensores, motores e chicotes', arrefecimento: 'intercoolers e radiadores' }
 const catRail = ref(null)
 const slide = (el, d) => el?.scrollBy({ left: d * el.clientWidth * 0.8, behavior: 'smooth' })
