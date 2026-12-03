@@ -24,12 +24,12 @@ const MSGS = [
 </script>
 
 <style scoped>
-.ab{background:#ffb800;color:#1a1200;overflow:hidden;height:36px;display:flex;align-items:center;border-bottom:1px solid rgba(0,0,0,.12)}
+.ab{background:#0b1a12;color:#fff;overflow:hidden;height:36px;display:flex;align-items:center;border-bottom:1px solid rgba(46,232,138,.18)}
 .ab-track{display:flex;width:max-content;animation:ab 48s linear infinite}
 .ab:hover .ab-track{animation-play-state:paused}
 .ab-i{display:inline-flex;align-items:center;gap:8px;padding:0 0 0 28px;font-size:.78rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
-.ab-i svg{width:16px;height:16px;flex:none}
-.ab-dot{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.45;margin-left:28px}
+.ab-i svg{width:16px;height:16px;flex:none;color:#2ee88a}
+.ab-dot{width:5px;height:5px;border-radius:50%;background:#2ee88a;opacity:.6;margin-left:28px}
 @keyframes ab{to{transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){.ab-track{animation-duration:160s}}
 </style>
