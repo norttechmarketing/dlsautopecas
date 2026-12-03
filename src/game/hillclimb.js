@@ -6,9 +6,11 @@ export const tierFor = m => TIERS.filter(t => m >= t.m).pop() || null
 const START_X = 120
 // terreno: plano no começo e cada vez mais acidentado
 export function groundY(x) {
-  const k = Math.min(1, Math.max(0, (x - 260) / 900))
-  const d = 1 + Math.max(0, x) / 26000
-  return 420 - k * (95 * Math.sin(x / 540) * d + 48 * Math.sin(x / 215 + 2) * d + 16 * Math.sin(x / 88 + 1) * Math.min(2.2, d))
+  // inclinação máxima cresce com a distância: ~0,66 no início, ~0,88 a partir de 1.500 m (sempre vencível com técnica)
+  const k = Math.min(1, Math.max(0, (x - 220) / 600)), m = Math.max(0, x) / METER
+  const c = (0.66 + 0.22 * Math.min(1, m / 1500)) / 0.78
+  const bump = Math.min(1, Math.max(0, (m - 250) / 1200))
+  return 420 - k * c * (110 * Math.sin(x / 520) + 58 * Math.sin(x / 200 + 2) + 20 * Math.sin(x / 80 + 1) + 8 * bump * Math.sin(x / 37))
 }
 const slope = x => (groundY(x + 1) - groundY(x - 1)) / 2
 
@@ -26,7 +28,7 @@ export function createGame() {
   const body = ['R', 'F', 'RT', 'FT', 'H']
   for (let i = 0; i < body.length; i++) for (let j = i + 1; j < body.length; j++) L(body[i], body[j], 1)
   L('W0', 'R', 0.32); L('W0', 'F', 0.22); L('W1', 'F', 0.32); L('W1', 'R', 0.22); L('W0', 'W1', 0.18); L('W0', 'RT', 0.12); L('W1', 'FT', 0.12)
-  for (let m = 150; m < 6000; m += m < 1000 ? 230 : 290) s.cans.push({ x: m * METER + START_X, got: false })
+  for (let m = 160; m < 6000; m += m < 600 ? 220 : m < 1200 ? 250 : 280) s.cans.push({ x: m * METER + START_X, got: false })
   s.camX = cx; s.camY = cy
   return s
 }
@@ -84,7 +86,7 @@ export function step(s) {
   s.t++
   const c = center(s), v = Math.hypot(c.x - (s.pts.R.px + s.pts.F.px) / 2, c.y - (s.pts.R.py + s.pts.F.py) / 2)
   s.dist = Math.max(s.dist, Math.floor((c.x - START_X) / METER))
-  s.fuel = Math.max(0, s.fuel - (s.gas && s.fuel > 0 ? 0.105 : 0.025))
+  s.fuel = Math.max(0, s.fuel - (s.gas && s.fuel > 0 ? 0.1 : 0.025))
   for (const can of s.cans) if (!can.got && Math.abs(can.x - c.x) < 34 && Math.abs(groundY(can.x) - 22 - c.y) < 60) { can.got = true; s.fuel = 100; burst(s, can.x, groundY(can.x) - 24, '#ffc53d') }
   // poeira
   if (s.gas && s.fuel > 0 && (s.touching[0] || s.touching[1]) && s.t % 2 === 0) { const w = s.pts.W0; s.particles.push({ x: w.x - 12, y: w.y + 8, vx: -0.6 - Math.random() * 2, vy: -1 - Math.random() * 1.8, l: 28 }) }

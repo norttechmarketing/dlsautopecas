@@ -30,7 +30,9 @@
             <ol class="tiers">
               <li v-for="(t, i) in TIERS" :key="t.m" :style="{ '--i': i }"><b>{{ t.p }}%</b><span>OFF</span><small>{{ t.m.toLocaleString('pt-BR') }} m</small></li>
             </ol>
-            <button class="play" @click="start"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Jogar agora</button>
+            <button v-if="left > 0" class="play" @click="start"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Jogar agora</button>
+            <div v-else class="nomore"><b>Suas 3 tentativas de hoje acabaram.</b><span>Volte amanhã para tentar de novo!</span><RouterLink v-if="savedCp" to="/catalogo" class="btn-p">Usar meu cupom {{ savedCp.code }}</RouterLink></div>
+            <div class="tries" :aria-label="`${left} de ${MAX_TRIES} tentativas restantes hoje`"><i v-for="n in MAX_TRIES" :key="n" :class="{ on: n <= left }"></i><span>{{ left }} de {{ MAX_TRIES }} tentativas hoje</span></div>
             <p class="ctrl"><kbd>→</kbd> ou <kbd>D</kbd> acelera · <kbd>←</kbd> ou <kbd>A</kbd> freia · no celular, use os botões na tela</p>
             <p v-if="best" class="best">Seu recorde: <b>{{ best }} m</b></p>
           </div>
@@ -52,7 +54,7 @@
                 <div class="cp-code"><b>{{ coupon.code }}</b><button @click="copy">{{ copied ? 'Copiado!' : 'Copiar' }}</button></div>
                 <small>Válido até {{ new Date(coupon.expires_at).toLocaleDateString('pt-BR') }} · uso único · já fica aplicado no checkout</small>
               </div>
-              <div class="ov-act"><RouterLink to="/catalogo" class="btn-p">Usar na loja agora</RouterLink><button class="btn-g" @click="start">Tentar ir mais longe</button></div>
+              <div class="ov-act"><RouterLink to="/catalogo" class="btn-p">Usar na loja agora</RouterLink><button v-if="left > 0" class="btn-g" @click="start">Tentar ir mais longe ({{ left }} restante{{ left > 1 ? 's' : '' }})</button></div>
             </template>
 
             <template v-else-if="tier">
@@ -64,13 +66,14 @@
                 <p v-if="err" class="err">{{ err }}</p>
                 <button class="btn-p" :disabled="busy">{{ busy ? 'Gerando...' : 'Gerar meu cupom' }}</button>
               </form>
-              <button class="btn-g sm" @click="start">Jogar de novo para ganhar mais</button>
+              <button v-if="left > 0" class="btn-g sm" @click="start">Jogar de novo para ganhar mais ({{ left }} restante{{ left > 1 ? 's' : '' }})</button>
             </template>
 
             <template v-else>
               <p class="ov-miss">Faltaram <b>{{ 200 - g.dist }} m</b> para ganhar <b>3% OFF</b>. Bora de novo?</p>
-              <div class="ov-act"><button class="btn-p" @click="start">Jogar de novo</button><RouterLink to="/" class="btn-g">Voltar à loja</RouterLink></div>
+              <div class="ov-act"><button v-if="left > 0" class="btn-p" @click="start">Jogar de novo ({{ left }} restante{{ left > 1 ? 's' : '' }})</button><p v-else class="nomore-s">Suas 3 tentativas de hoje acabaram. Volte amanhã!</p><RouterLink to="/" class="btn-g">Voltar à loja</RouterLink></div>
             </template>
+            <p v-if="!left && !coupon && tier" class="nomore-s">Esta foi sua última tentativa de hoje: gere o cupom agora!</p>
             <p class="tip">Dica: no ar, acelerar inclina o carro para trás e frear inclina para frente.</p>
           </div>
         </div>
@@ -90,6 +93,14 @@ import { saveCoupon, getSavedCoupon } from '../../lib/coupon'
 const cv = ref(null), stage = ref(null), phase = ref('cover'), g = ref(null), fuel = ref(100), copied = ref(false)
 const best = ref(+(localStorage.getItem('dls-hc-best') || 0)), coupon = ref(null), busy = ref(false), err = ref('')
 const form = reactive({ name: '', phone: '', ok: true })
+// limite de tentativas por dia (por aparelho)
+const MAX_TRIES = 3
+const today = () => new Date().toLocaleDateString('sv-SE')
+const readTries = () => { try { const t = JSON.parse(localStorage.getItem('dls-hc-tries') || 'null'); return t?.d === today() ? t.n : 0 } catch { return 0 } }
+const used = ref(readTries())
+const left = computed(() => Math.max(0, MAX_TRIES - used.value))
+const useTry = () => { used.value = readTries() + 1; try { localStorage.setItem('dls-hc-tries', JSON.stringify({ d: today(), n: used.value })) } catch {} }
+const savedCp = ref(getSavedCoupon())
 let ctx, W = 0, H = 0, raf = 0, last = 0, acc = 0, visible = true, io
 
 const won = computed(() => g.value && tierFor(g.value.dist) ? tierFor(g.value.dist) : null)
@@ -114,7 +125,7 @@ function loop(ts) {
   fuel.value = g.value.fuel
   draw(ctx, g.value, W, H)
 }
-function start() { g.value = createGame(); err.value = ''; coupon.value = null; copied.value = false; phase.value = 'play'; stage.value.scrollIntoView({ behavior: 'smooth', block: 'center' }) }
+function start() { used.value = readTries(); if (left.value <= 0) { phase.value = phase.value === 'play' ? 'over' : phase.value; return } useTry(); g.value = createGame(); err.value = ''; coupon.value = null; copied.value = false; phase.value = 'play'; stage.value.scrollIntoView({ behavior: 'smooth', block: 'center' }) }
 function end() {
   setTimeout(() => {
     phase.value = 'over'
@@ -129,7 +140,7 @@ async function claim() {
   err.value = ''; busy.value = true
   try {
     const c = await claimGameCoupon(form.name.trim(), form.phone, g.value.dist)
-    coupon.value = c; saveCoupon({ code: c.code, percent: Number(c.percent) })
+    coupon.value = c; savedCp.value = { code: c.code, percent: Number(c.percent) }; saveCoupon({ code: c.code, percent: Number(c.percent) })
     try { window.fbq?.('track', 'Lead', { content_name: 'DLS Hill Climb', value: Number(c.percent) }) } catch {}
   } catch (e) { err.value = e.message.replace(/^.*?:\s*/, '') || 'Não foi possível gerar o cupom.' }
   busy.value = false
@@ -218,4 +229,10 @@ kbd{display:inline-block;padding:1px 7px;border-radius:6px;background:rgba(255,2
 @keyframes art-in{from{opacity:0;transform:translateX(40px) scale(.95)}}
 @media (max-width:860px){.cv-grid{grid-template-columns:1fr;gap:18px;text-align:center}.cv-art{order:0;max-width:440px;margin:0 auto}.cv-art img{transform:none}.cv-grid .tiers{margin:18px auto}}
 @media (prefers-reduced-motion:reduce){.cv-art,.cv-art img{animation:none}}
+.tries{display:flex;align-items:center;gap:6px;margin-top:14px;font-size:.8rem;font-weight:700;opacity:.85}
+.cv-grid .tries{justify-content:flex-start}.tries i{width:22px;height:8px;border-radius:9px;background:rgba(255,255,255,.18)}.tries i.on{background:linear-gradient(90deg,#2ee88a,#ffc53d)}.tries span{margin-left:6px}
+.nomore{display:grid;gap:6px;padding:16px 18px;border-radius:16px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.15);max-width:440px}
+.nomore b{color:#ffc53d}.nomore .btn-p{margin-top:6px}
+.nomore-s{color:#ffc53d;font-weight:700;font-size:.9rem;margin-top:10px}
+@media (max-width:860px){.cv-grid .tries{justify-content:center}.nomore{margin:0 auto}}
 </style>
