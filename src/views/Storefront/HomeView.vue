@@ -262,7 +262,7 @@ const FAQ = [
   { q: 'Vocês emitem nota fiscal?', a: 'Sim, todos os pedidos saem com nota fiscal.' },
   { q: 'Quais são as formas de pagamento?', a: `PIX e depósito com ${pct}% de desconto, cartão de crédito em até ${STORE.maxInstallments}x sem juros (parcela mínima de R$ ${STORE.minInstallment}) e boleto. O pagamento com cartão é feito aqui mesmo no site, processado com segurança pelo Asaas.` },
   { q: 'Em quanto tempo o pagamento é confirmado?', a: 'PIX e cartão são confirmados na hora. Boleto leva até 3 dias úteis para compensar. Assim que o pagamento é confirmado, começamos a separar o seu pedido.' },
-  { q: 'Como funciona o frete?', a: 'Enviamos para todo o Brasil com embalagem reforçada. Depois do pedido, nossa equipe entra em contato para combinar a melhor opção de frete para a sua região.' },
+  { q: 'Como funciona o frete?', a: 'Enviamos para todo o Brasil com embalagem reforçada. O valor e o prazo do frete aparecem no checkout assim que você informa o CEP. Se a sua região ainda não tiver tabela, nossa equipe informa o frete antes do envio.' },
   { q: 'Posso desistir da compra?', a: 'Sim. Pelo Código de Defesa do Consumidor, compras feitas pela internet podem ser canceladas em até 7 dias após o recebimento. Fale com a gente pelo WhatsApp para iniciar a devolução.' },
   { q: 'É seguro comprar no site?', a: 'Sim. O site é protegido com criptografia (SSL) e os pagamentos são processados pelo Asaas, instituição de pagamento autorizada. Os dados do seu cartão vão direto para o Asaas e não ficam salvos na loja.' }
 ]

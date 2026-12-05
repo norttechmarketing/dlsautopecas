@@ -34,7 +34,19 @@
             <ol class="tiers">
               <li v-for="(t, i) in TIERS" :key="t.m" :style="{ '--i': i }"><b>{{ t.p }}%</b><span>OFF</span><small>{{ t.m.toLocaleString('pt-BR') }} m</small></li>
             </ol>
-            <button v-if="left > 0" class="play" @click="start"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Jogar agora</button>
+            <template v-if="left > 0">
+              <form v-if="!player || editP" class="who" @submit.prevent="savePlayer">
+                <input v-model="form.name" placeholder="Seu nome" autocomplete="name" required maxlength="80" aria-label="Seu nome">
+                <input v-model="form.phone" placeholder="WhatsApp com DDD" autocomplete="tel" inputmode="tel" required aria-label="WhatsApp com DDD" @input="form.phone = maskPhone(form.phone)">
+                <label class="lgpd"><input v-model="form.ok" type="checkbox" required> Aceito receber meu cupom e ofertas da DLS no WhatsApp.</label>
+                <button class="play" :disabled="busy"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>{{ busy ? 'Entrando...' : 'Jogar agora' }}</button>
+              </form>
+              <template v-else>
+                <button class="play" :disabled="busy" @click="start"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>{{ busy ? 'Carregando...' : 'Jogar agora' }}</button>
+                <p class="me">Jogando como <b>{{ player.name }}</b> · <button type="button" @click="editP = true">trocar</button></p>
+              </template>
+              <p v-if="err" class="err cv-err">{{ err }}</p>
+            </template>
             <div v-else class="nomore"><b>Suas 3 tentativas de hoje acabaram.</b><span>Volte amanhã para tentar de novo!</span><RouterLink v-if="savedCp" to="/catalogo" class="btn-p">Usar meu cupom {{ savedCp.code }}</RouterLink></div>
             <div class="tries" :aria-label="`${left} de ${MAX_TRIES} tentativas restantes hoje`"><i v-for="n in MAX_TRIES" :key="n" :class="{ on: n <= left }"></i><span>{{ left }} de {{ MAX_TRIES }} tentativas hoje</span></div>
             <p class="ctrl"><kbd>→</kbd> ou <kbd>D</kbd> acelera · <kbd>←</kbd> ou <kbd>A</kbd> freia · no celular, use os botões na tela</p>
@@ -62,14 +74,11 @@
             </template>
 
             <template v-else-if="tier">
-              <p class="ov-win">Você garantiu <b>{{ tier.p }}% de desconto</b>! Informe seus dados para gerar o cupom:</p>
-              <form class="claim" @submit.prevent="claim">
-                <input v-model="form.name" placeholder="Seu nome" autocomplete="name" required maxlength="80">
-                <input v-model="form.phone" placeholder="WhatsApp com DDD" autocomplete="tel" inputmode="tel" required @input="form.phone = maskPhone(form.phone)">
-                <label class="lgpd"><input v-model="form.ok" type="checkbox" required> Aceito receber o cupom e ofertas da DLS no WhatsApp.</label>
+              <p class="ov-win">Você garantiu <b>{{ tier.p }}% de desconto</b>!</p>
+              <div class="claim">
                 <p v-if="err" class="err">{{ err }}</p>
-                <button class="btn-p" :disabled="busy">{{ busy ? 'Gerando...' : 'Gerar meu cupom' }}</button>
-              </form>
+                <button class="btn-p" :disabled="busy || !playId" @click="claim">{{ busy ? 'Gerando...' : 'Gerar meu cupom' }}</button>
+              </div>
               <button v-if="left > 0" class="btn-g sm" @click="start">Jogar de novo para ganhar mais ({{ left }} restante{{ left > 1 ? 's' : '' }})</button>
             </template>
 
@@ -89,21 +98,25 @@
 <script setup>
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { createGame, step, draw, TIERS, tierFor } from '../../game/hillclimb'
-import { claimGameCoupon } from '../../services/supabase'
+import { claimGameCoupon, startGamePlay, finishGamePlay } from '../../services/supabase'
 import capa from '../../assets/jogo-capa.webp'
 import capaSm from '../../assets/jogo-capa-sm.webp'
 import { saveCoupon, getSavedCoupon } from '../../lib/coupon'
 
 const cv = ref(null), stage = ref(null), phase = ref('cover'), g = ref(null), fuel = ref(100), copied = ref(false)
 const best = ref(+(localStorage.getItem('dls-hc-best') || 0)), coupon = ref(null), busy = ref(false), err = ref('')
-const form = reactive({ name: '', phone: '', ok: true })
+const PKEY = 'dls-hc-player'
+const readP = () => { try { return JSON.parse(localStorage.getItem(PKEY) || 'null') } catch { return null } }
+const player = ref(readP()), editP = ref(false), playId = ref(null)
+const form = reactive({ name: player.value?.name || '', phone: player.value?.phone || '', ok: true })
 // limite de tentativas por dia (por aparelho)
 const MAX_TRIES = 3
 const today = () => new Date().toLocaleDateString('sv-SE')
+// o servidor controla as tentativas; aqui só guardamos o último valor informado por ele
 const readTries = () => { try { const t = JSON.parse(localStorage.getItem('dls-hc-tries') || 'null'); return t?.d === today() ? t.n : 0 } catch { return 0 } }
+const setUsed = n => { used.value = n; try { localStorage.setItem('dls-hc-tries', JSON.stringify({ d: today(), n })) } catch {} }
 const used = ref(readTries())
 const left = computed(() => Math.max(0, MAX_TRIES - used.value))
-const useTry = () => { used.value = readTries() + 1; try { localStorage.setItem('dls-hc-tries', JSON.stringify({ d: today(), n: used.value })) } catch {} }
 const savedCp = ref(getSavedCoupon())
 let ctx, W = 0, H = 0, raf = 0, last = 0, acc = 0, visible = true, io
 
@@ -129,15 +142,41 @@ function loop(ts) {
   fuel.value = g.value.fuel
   draw(ctx, g.value, W, H)
 }
-function start() { used.value = readTries(); if (left.value <= 0) { phase.value = phase.value === 'play' ? 'over' : phase.value; return } useTry(); g.value = createGame(); err.value = ''; coupon.value = null; copied.value = false; phase.value = 'play'; stage.value.scrollIntoView({ behavior: 'smooth', block: 'center' }) }
+async function savePlayer() {
+  player.value = { name: form.name.trim(), phone: form.phone }; editP.value = false
+  try { localStorage.setItem(PKEY, JSON.stringify(player.value)) } catch {}
+  start()
+}
+async function start() {
+  if (!player.value) { phase.value = 'cover'; return }
+  if (busy.value) return
+  err.value = ''; busy.value = true
+  try {
+    const r = await startGamePlay(player.value.name, player.value.phone)
+    playId.value = r.play_id; setUsed(MAX_TRIES - r.remaining)
+  } catch (e) {
+    busy.value = false
+    const m = (e.message || '').replace(/^.*?:\s*/, '')
+    if (/tentativas/i.test(m)) setUsed(MAX_TRIES)
+    err.value = m || 'Não foi possível iniciar a partida. Verifique sua internet.'
+    if (phase.value !== 'cover') phase.value = 'cover'
+    return
+  }
+  busy.value = false
+  g.value = createGame(); coupon.value = null; copied.value = false; phase.value = 'play'; stage.value.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
 function end() {
+  if (g.value.ended) return
+  g.value.ended = true
+  const id = playId.value, dist = g.value.dist
+  if (id) finishGamePlay(id, dist).then(d => { if (typeof d === 'number' && g.value && d < g.value.dist) g.value.dist = d }).catch(() => {})
   setTimeout(() => {
     phase.value = 'over'
     if (g.value.dist > best.value) { best.value = g.value.dist; try { localStorage.setItem('dls-hc-best', best.value) } catch {} }
   }, 700)
 }
-const quit = () => { if (phase.value !== 'play' || g.value.over) return; g.value.gas = g.value.brake = false; g.value.over = 'quit'; end() }
-const restart = () => { if (phase.value !== 'play') return; if (left.value > 0 && confirm(`Recomeçar usa 1 das suas tentativas de hoje (restam ${left.value}). Continuar?`)) start() }
+const quit = () => { if (phase.value !== 'play' || g.value.over || g.value.ended) return; g.value.gas = g.value.brake = false; g.value.over = 'quit'; end() }
+const restart = () => { if (phase.value !== 'play') return; if (left.value > 0 && confirm(`Recomeçar usa 1 das suas tentativas de hoje (restam ${left.value}). Continuar?`)) { if (playId.value && !g.value.ended) { g.value.ended = true; finishGamePlay(playId.value, g.value.dist).catch(() => {}) } start() } }
 const set = (k, v) => { if (g.value && phase.value === 'play') g.value[k] = v }
 const KEYS = { ArrowRight: 'gas', KeyD: 'gas', ArrowUp: 'gas', ArrowLeft: 'brake', KeyA: 'brake', ArrowDown: 'brake' }
 const kd = e => { const k = KEYS[e.code]; if (!k) { if ((e.code === 'Space' || e.code === 'Enter') && phase.value !== 'play' && !e.target.closest('form')) { e.preventDefault(); start() } return } if (phase.value === 'play') { e.preventDefault(); set(k, true) } }
@@ -145,7 +184,7 @@ const ku = e => { const k = KEYS[e.code]; if (k) set(k, false) }
 async function claim() {
   err.value = ''; busy.value = true
   try {
-    const c = await claimGameCoupon(form.name.trim(), form.phone, g.value.dist)
+    const c = await claimGameCoupon(playId.value)
     coupon.value = c; savedCp.value = { code: c.code, percent: Number(c.percent) }; saveCoupon({ code: c.code, percent: Number(c.percent) })
     try { window.fbq?.('track', 'Lead', { content_name: 'DLS Hill Climb', value: Number(c.percent) }) } catch {}
   } catch (e) { err.value = e.message.replace(/^.*?:\s*/, '') || 'Não foi possível gerar o cupom.' }
@@ -247,4 +286,11 @@ kbd{display:inline-block;padding:1px 7px;border-radius:6px;background:rgba(255,2
 .h-ctl svg{width:18px;height:18px}.h-ctl small{opacity:.7}
 .h-ctl .fin{background:linear-gradient(180deg,#ffd35a,#ffb800);color:#1a1200;border-color:transparent}.h-ctl .fin:hover{background:linear-gradient(180deg,#ffdc75,#ffc21a)}
 @media (max-width:640px){.h-ctl{position:absolute;right:0;top:0}.h-ctl span{display:none}.h-ctl button{width:44px;padding:0;justify-content:center}}
+.who{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:520px}
+.who input:not([type=checkbox]){height:50px;border-radius:12px;border:1.5px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;padding:0 14px;font:inherit}
+.who input::placeholder{color:rgba(255,255,255,.6)}.who input:focus{outline:none;border-color:#2ee88a}
+.who .lgpd,.who .play{grid-column:1/-1}.who .play{justify-self:start;margin-top:4px}
+.me{margin-top:12px!important;font-size:.88rem!important}.me button{background:none;border:0;color:#7dffb7;font:inherit;font-weight:800;text-decoration:underline;cursor:pointer}
+.cv-err{margin-top:12px;max-width:520px}
+@media (max-width:860px){.who{margin:0 auto;grid-template-columns:1fr}.who .play{justify-self:center}}
 </style>

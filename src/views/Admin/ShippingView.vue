@@ -1,0 +1,64 @@
+<template>
+  <div>
+    <div class="a-head"><div><h1>Frete</h1><p>Valor e prazo por estado. O checkout calcula pelo estado do endereço; estados sem valor ficam como <b>"a combinar"</b>.</p></div>
+      <button class="a-btn pri" :disabled="busy" @click="save">{{ busy ? 'Salvando...' : 'Salvar frete' }}</button></div>
+
+    <section class="a-card a-sec">
+      <h3>Frete grátis</h3>
+      <label class="a-chk"><span class="a-sw"><input v-model="freeOn" type="checkbox"><span></span></span>Oferecer frete grátis acima de um valor</label>
+      <div v-if="freeOn" class="a-f" style="max-width:260px;margin-top:10px"><label>Pedidos a partir de (R$)</label><input v-model.number="freeMin" type="number" min="0" step="10" class="a-in"></div>
+    </section>
+
+    <section class="a-card a-sec">
+      <div class="sh-h"><h3>Tabela por estado</h3>
+        <div class="sh-fill"><input v-model.number="bulk.price" type="number" min="0" step="0.5" class="a-in" placeholder="Valor (R$)"><input v-model="bulk.days" class="a-in" placeholder="Prazo (ex.: 5 a 8 dias úteis)">
+          <select v-model="bulk.reg" class="a-sel"><option value="">Aplicar em...</option><option v-for="(u, r) in REG" :key="r" :value="r">{{ r }}</option><option value="*">Todos os estados</option></select>
+          <button class="a-btn sec" :disabled="!bulk.reg || bulk.price === ''" @click="applyBulk">Aplicar</button></div></div>
+      <div class="sh-grid">
+        <div v-for="uf in UFS" :key="uf" class="sh-row" :class="{ set: rows[uf].price !== '' && rows[uf].price != null }">
+          <b>{{ uf }}</b>
+          <input v-model.number="rows[uf].price" type="number" min="0" step="0.5" class="a-in" placeholder="A combinar" :aria-label="`Valor do frete para ${uf}`">
+          <input v-model="rows[uf].days" class="a-in" placeholder="Prazo" :aria-label="`Prazo para ${uf}`">
+        </div>
+      </div>
+    </section>
+    <div v-if="toast" class="a-toast">{{ toast }}</div>
+  </div>
+</template>
+
+<script setup>
+import { ref, reactive, onMounted } from 'vue'
+import { admin } from '../../services/admin'
+const REG = { Sul: ['PR', 'RS', 'SC'], Sudeste: ['ES', 'MG', 'RJ', 'SP'], 'Centro-Oeste': ['DF', 'GO', 'MS', 'MT'], Nordeste: ['AL', 'BA', 'CE', 'MA', 'PB', 'PE', 'PI', 'RN', 'SE'], Norte: ['AC', 'AM', 'AP', 'PA', 'RO', 'RR', 'TO'] }
+const UFS = Object.values(REG).flat()
+const rows = reactive(Object.fromEntries(UFS.map(u => [u, { price: '', days: '' }])))
+const freeOn = ref(false), freeMin = ref(500), busy = ref(false), toast = ref('')
+const bulk = reactive({ price: '', days: '', reg: '' })
+const flash = m => { toast.value = m; setTimeout(() => (toast.value = ''), 2400) }
+const applyBulk = () => { for (const u of bulk.reg === '*' ? UFS : REG[bulk.reg]) { rows[u].price = bulk.price; if (bulk.days) rows[u].days = bulk.days } }
+async function save() {
+  busy.value = true
+  try {
+    const set = UFS.filter(u => rows[u].price !== '' && rows[u].price != null && !isNaN(rows[u].price))
+    if (set.length) await admin.saveRates(set.map(u => ({ uf: u, price: Number(rows[u].price), days: rows[u].days || null, active: true })))
+    for (const u of UFS.filter(u => !set.includes(u))) await admin.deleteRate(u)
+    await admin.saveSetting('shipping', freeOn.value && freeMin.value > 0 ? { free_min: Number(freeMin.value) } : {})
+    flash('Frete salvo')
+  } catch (e) { flash('Erro: ' + e.message) }
+  busy.value = false
+}
+onMounted(async () => {
+  try {
+    for (const r of await admin.rates()) if (rows[r.uf]) Object.assign(rows[r.uf], { price: Number(r.price), days: r.days || '' })
+    const s = await admin.setting('shipping'); if (s.free_min) { freeOn.value = true; freeMin.value = Number(s.free_min) }
+  } catch {}
+})
+</script>
+
+<style scoped>
+.sh-h{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.sh-fill{display:flex;gap:8px;flex-wrap:wrap}.sh-fill .a-in{width:150px}.sh-fill .a-in:nth-child(2){width:220px}
+.sh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+.sh-row{display:grid;grid-template-columns:40px 110px 1fr;gap:8px;align-items:center;padding:6px 8px;border-radius:10px;border:1px solid var(--a-line)}
+.sh-row.set{border-color:var(--a-g);background:rgba(0,168,89,.05)}.sh-row b{text-align:center}
+</style>

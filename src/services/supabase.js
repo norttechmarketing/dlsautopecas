@@ -109,8 +109,18 @@ export async function vehicleOptions() {
 }
 
 // ===== Cupons do jogo =====
-export async function claimGameCoupon(name, phone, distance) {
-  const { data, error } = await supabase.rpc('claim_game_coupon', { p_name: name, p_phone: phone, p_distance: Math.floor(distance) })
+export async function startGamePlay(name, phone) {
+  const { data, error } = await supabase.rpc('start_game_play', { p_name: name, p_phone: phone })
+  if (error) throw new Error(error.message)
+  return data?.[0]
+}
+export async function finishGamePlay(playId, distance) {
+  const { data, error } = await supabase.rpc('finish_game_play', { p_play_id: playId, p_distance: Math.floor(distance) })
+  if (error) throw new Error(error.message)
+  return data
+}
+export async function claimGameCoupon(playId) {
+  const { data, error } = await supabase.rpc('claim_game_coupon', { p_play_id: playId })
   if (error) throw new Error(error.message)
   return data?.[0]
 }
@@ -129,4 +139,16 @@ export async function listBestSellers(limit = 8) {
     const byId = new Map((data || []).map(p => [p.id, p]))
     return top.filter(t => byId.has(t.product_id)).map(t => ({ ...normalizeProduct(byId.get(t.product_id)), sold: Number(t.sold) }))
   } catch { return [] }
+}
+
+// ===== Frete por estado =====
+export async function quoteShipping(uf, subtotal) {
+  try {
+    const { data, error } = await fast(supabase.rpc('quote_shipping', { p_uf: uf, p_subtotal: subtotal }))
+    if (error) throw error
+    return data?.[0] || null // null = frete a combinar
+  } catch { return null }
+}
+export async function shippingInfo() {
+  try { const { data } = await fast(supabase.from('store_settings').select('value').eq('key', 'shipping').maybeSingle()); return data?.value || {} } catch { return {} }
 }

@@ -68,16 +68,16 @@
                 <input type="radio" name="pay" :value="m.k" v-model="pay">
                 <span class="pay-ic" v-html="m.i"></span>
                 <span><b>{{ m.t }}</b><small>{{ m.d }}</small></span>
-                <strong>{{ brl((m.k === 'pix' || m.k === 'deposito' ? pix(cart.cartTotal) : cart.cartTotal) - cpDisc) }}</strong>
+                <strong>{{ brl((m.k === 'pix' || m.k === 'deposito' ? pix(cart.cartTotal) : cart.cartTotal) - cpDisc + shipVal) }}</strong>
               </label>
             </div>
             <div v-if="pay === 'cartao'" class="field inst"><label for="inst">Parcelamento</label>
-              <select id="inst" v-model.number="parc"><option v-for="n in maxParc" :key="n" :value="n">{{ n }}x de {{ brl(Math.round((cart.cartTotal - cpDisc) / n * 100) / 100) }} sem juros</option></select></div>
+              <select id="inst" v-model.number="parc"><option v-for="n in maxParc" :key="n" :value="n">{{ n }}x de {{ brl(Math.round((cart.cartTotal - cpDisc + shipVal) / n * 100) / 100) }} sem juros</option></select></div>
           </section>
 
           <p v-if="err" class="err" role="alert">{{ err }}</p>
           <button class="btn btn-buy big" :disabled="orders.loading">{{ orders.loading ? 'Enviando pedido...' : 'Confirmar pedido' }}</button>
-          <p class="legal">Ao confirmar, você concorda com as condições de venda. O frete é informado pela nossa equipe antes do pagamento.</p>
+          <p class="legal">Ao confirmar, você concorda com as condições de venda. Estados sem tabela de frete: nossa equipe informa o valor antes do envio.</p>
         </form>
 
         <aside class="box co-sum">
@@ -86,8 +86,9 @@
           <div class="row"><span>Subtotal</span><span>{{ brl(cart.cartTotal) }}</span></div>
           <div v-if="disc" class="row g"><span>Desconto {{ pay === 'pix' ? 'PIX' : 'depósito' }}</span><span>− {{ brl(disc) }}</span></div>
           <div v-if="cpPct" class="row g"><span>Cupom {{ cpCode }} ({{ cpPct }}%)</span><span>− {{ brl(cpDisc) }}</span></div>
-          <div class="row"><span>Frete</span><span>A combinar</span></div>
-          <div class="tot"><span>Total</span><strong>{{ brl(cart.cartTotal - disc - cpDisc) }}</strong></div>
+          <div class="row"><span>Frete<small v-if="ship?.days" class="ship-d">{{ ship.days }}</small></span><span :class="{ 'ship-free': ship?.free }">{{ shipBusy ? 'Calculando...' : !a.state || a.state.length < 2 ? 'Informe o CEP' : ship ? (ship.free ? 'Grátis' : brl(shipVal)) : 'A combinar' }}</span></div>
+          <p v-if="freeMin && !ship?.free && freeMin > cart.cartTotal" class="ship-hint">🚚 Faltam <b>{{ brl(freeMin - cart.cartTotal) }}</b> para ganhar <b>frete grátis</b></p>
+          <div class="tot"><span>Total</span><strong>{{ brl(cart.cartTotal - disc - cpDisc + shipVal) }}</strong></div>
           <div class="cpn">
             <template v-if="cpPct"><span class="cpn-ok">✓ Cupom {{ cpCode }} aplicado</span><button type="button" @click="removeCp">Remover</button></template>
             <template v-else>
@@ -105,10 +106,10 @@
 </template>
 
 <script setup>
-import { checkCoupon } from '../../services/supabase'
+import { checkCoupon, quoteShipping, shippingInfo } from '../../services/supabase'
 import { getSavedCoupon, saveCoupon } from '../../lib/coupon'
 import CardPayment from '../../components/checkout/CardPayment.vue'
-import { reactive, ref, computed, onMounted } from 'vue'
+import { reactive, ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useCartStore } from '../../stores/cartStore'
 import { useOrderStore } from '../../stores/orderStore'
@@ -128,7 +129,17 @@ const methods = [
 ]
 const disc = computed(() => (pay.value === 'pix' || pay.value === 'deposito') ? Math.round((cart.cartTotal - pix(cart.cartTotal)) * 100) / 100 : 0)
 const parc = ref(1)
-const maxParc = computed(() => installments(cart.cartTotal - cpDisc.value).n)
+const maxParc = computed(() => installments(cart.cartTotal - cpDisc.value + shipVal.value).n)
+// frete pelo estado (o servidor recalcula ao criar o pedido)
+const ship = ref(null), shipBusy = ref(false), freeMin = ref(0)
+const shipVal = computed(() => ship.value?.price != null ? Number(ship.value.price) : 0)
+let shipT
+watch(() => [a.state, cart.cartTotal], () => {
+  clearTimeout(shipT); const uf = String(a.state || '').trim().toUpperCase()
+  if (uf.length !== 2) { ship.value = null; return }
+  shipT = setTimeout(async () => { shipBusy.value = true; ship.value = await quoteShipping(uf, cart.cartTotal); shipBusy.value = false }, 250)
+})
+shippingInfo().then(v => (freeMin.value = Number(v.free_min) || 0))
 // cupom (validado de novo no servidor ao criar o pedido)
 const cpInput = ref(''), cpCode = ref(''), cpPct = ref(0), cpBusy = ref(false), cpMsg = ref('')
 const cpDisc = computed(() => cpPct.value ? Math.round(cart.cartTotal * cpPct.value) / 100 : 0)
@@ -224,4 +235,6 @@ onMounted(() => { if (!cart.items.length) router.replace('/carrinho'); if (auth.
 .cpn-ok{flex:1;align-self:center;color:var(--g-d);font-weight:800;font-size:.88rem}
 .cpn-msg{width:100%;color:#b42318;font-size:.8rem}
 .cpn-game{width:100%;font-size:.8rem;font-weight:700;color:var(--g-d);text-decoration:none}.cpn-game:hover{text-decoration:underline}
+.ship-d{display:block;font-size:.74rem;color:var(--ink-2);font-weight:500}.ship-free{color:var(--g-d);font-weight:800}
+.ship-hint{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:var(--g-bg);font-size:.8rem}
 </style>

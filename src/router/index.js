@@ -28,6 +28,8 @@ const router = createRouter({
         { path: 'pedidos', name: 'admin-orders', component: () => import('../views/Admin/OrdersView.vue') },
         { path: 'produtos', name: 'admin-products', component: () => import('../views/Admin/ProductsView.vue') },
         { path: 'depoimentos', name: 'admin-testimonials', component: () => import('../views/Admin/TestimonialsView.vue') },
+        { path: 'leads', name: 'admin-leads', component: () => import('../views/Admin/LeadsView.vue') },
+        { path: 'frete', name: 'admin-shipping', component: () => import('../views/Admin/ShippingView.vue') },
         { path: 'banners', name: 'admin-banners', component: () => import('../views/Admin/BannersView.vue') },
         { path: 'clientes', name: 'admin-customers', component: () => import('../views/Admin/CustomersView.vue') },
       ],

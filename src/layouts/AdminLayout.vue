@@ -32,13 +32,15 @@ const I = {
   ord: S('<path d="M6 2h12l2 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6z"/><path d="M4 6h16M16 10a4 4 0 0 1-8 0"/>'),
   prod: S('<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>'),
   ban: S('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="m21 15-5-5L5 19"/>'),
+  game: S('<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3M15.5 12h.01M18 13.5h.01"/>'),
+  ship: S('<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>'),
   dep: S('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M9 11h.01M12 11h.01M15 11h.01"/>'),
   cli: S('<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 3a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/>'),
   ext: S('<path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/>'),
   out: S('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'),
   menu: S('<path d="M4 6h16M4 12h16M4 18h16"/>')
 }
-const nav = [{ to: '/admin/dashboard', l: 'Visão geral', i: I.dash }, { to: '/admin/pedidos', l: 'Pedidos', i: I.ord, badge: 1 }, { to: '/admin/produtos', l: 'Produtos', i: I.prod }, { to: '/admin/banners', l: 'Banners', i: I.ban }, { to: '/admin/depoimentos', l: 'Depoimentos', i: I.dep }, { to: '/admin/clientes', l: 'Clientes', i: I.cli }]
+const nav = [{ to: '/admin/dashboard', l: 'Visão geral', i: I.dash }, { to: '/admin/pedidos', l: 'Pedidos', i: I.ord, badge: 1 }, { to: '/admin/produtos', l: 'Produtos', i: I.prod }, { to: '/admin/banners', l: 'Banners', i: I.ban }, { to: '/admin/depoimentos', l: 'Depoimentos', i: I.dep }, { to: '/admin/leads', l: 'Leads do jogo', i: I.game }, { to: '/admin/frete', l: 'Frete', i: I.ship }, { to: '/admin/clientes', l: 'Clientes', i: I.cli }]
 const logout = async () => { await auth.logout(); router.replace('/admin/login') }
 onMounted(async () => { const { count } = await supabase.from('orders').select('id', { count: 'exact', head: true }).eq('status', 'pago'); pending.value = count || 0 })
 </script>

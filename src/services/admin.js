@@ -26,6 +26,13 @@ export const admin = {
   testimonials: () => supabase.from('testimonials').select('*').order('sort').order('created_at', { ascending: false }).then(must),
   saveTestimonial: row => (row.id ? supabase.from('testimonials').update(row).eq('id', row.id) : supabase.from('testimonials').insert(row)).select().single().then(must),
   deleteTestimonial: id => supabase.from('testimonials').delete().eq('id', id).then(must),
+  plays: () => supabase.from('game_plays').select('*').order('started_at', { ascending: false }).limit(5000).then(must),
+  coupons: () => supabase.from('coupons').select('*').order('created_at', { ascending: false }).limit(5000).then(must),
+  rates: () => supabase.from('shipping_rates').select('*').order('uf').then(must),
+  saveRates: rows => supabase.from('shipping_rates').upsert(rows).select().then(must),
+  deleteRate: uf => supabase.from('shipping_rates').delete().eq('uf', uf).then(must),
+  setting: key => supabase.from('store_settings').select('value').eq('key', key).maybeSingle().then(r => (r.data?.value || {})),
+  saveSetting: (key, value) => supabase.from('store_settings').upsert({ key, value }).then(must),
   deleteBanner: id => supabase.from('banners').delete().eq('id', id).then(must),
   async upload(file, folder = 'produtos') {
     const ext = (file.name.split('.').pop() || 'jpg').toLowerCase()
