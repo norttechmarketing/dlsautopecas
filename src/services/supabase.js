@@ -152,3 +152,12 @@ export async function quoteShipping(uf, subtotal) {
 export async function shippingInfo() {
   try { const { data } = await fast(supabase.from('store_settings').select('value').eq('key', 'shipping').maybeSingle()); return data?.value || {} } catch { return {} }
 }
+
+// cotação no Melhor Envio (servidor). Retorna { quote_id, options } ou { fallback: true }
+export async function quoteMelhorEnvio(cep, items) {
+  try {
+    const { data, error } = await supabase.functions.invoke('melhorenvio-quote', { body: { cep, items } })
+    if (error) { let b = {}; try { b = await error.context.json() } catch {} ; return { fallback: true, error: b.error } }
+    return data
+  } catch { return { fallback: true } }
+}

@@ -4,6 +4,22 @@
       <button class="a-btn pri" :disabled="busy" @click="save">{{ busy ? 'Salvando...' : 'Salvar frete' }}</button></div>
 
     <section class="a-card a-sec">
+      <h3>Melhor Envio <span class="a-pill" :class="me.from_cep && me.from_cep.replace(/\D/g, '').length === 8 ? 'ok' : 'warn'">{{ me.from_cep && me.from_cep.replace(/\D/g, '').length === 8 ? 'Cotação automática ativa' : 'Falta o CEP de origem' }}</span></h3>
+      <p class="mut">O checkout cota PAC, SEDEX, Jadlog e as outras transportadoras pelo CEP do cliente. Se o Melhor Envio estiver fora do ar, vale a tabela por estado abaixo.</p>
+      <div class="a-grid3">
+        <div class="a-f"><label>CEP de origem (da loja) *</label><input v-model="me.from_cep" class="a-in" inputmode="numeric" placeholder="00000-000" maxlength="9"></div>
+        <div class="a-f"><label>Dias extras de manuseio</label><input v-model.number="me.extra_days" class="a-in" type="number" min="0" step="1"></div>
+      </div>
+      <h4 class="sub">Embalagem padrão (produtos sem medidas cadastradas)</h4>
+      <div class="a-grid3 dims4">
+        <div class="a-f"><label>Peso (kg)</label><input v-model.number="me.def_kg" class="a-in" type="number" min="0" step="0.1"></div>
+        <div class="a-f"><label>Altura (cm)</label><input v-model.number="me.def_h" class="a-in" type="number" min="1"></div>
+        <div class="a-f"><label>Largura (cm)</label><input v-model.number="me.def_w" class="a-in" type="number" min="1"></div>
+        <div class="a-f"><label>Comprimento (cm)</label><input v-model.number="me.def_l" class="a-in" type="number" min="1"></div>
+      </div>
+    </section>
+
+    <section class="a-card a-sec">
       <h3>Frete grátis</h3>
       <label class="a-chk"><span class="a-sw"><input v-model="freeOn" type="checkbox"><span></span></span>Oferecer frete grátis acima de um valor</label>
       <div v-if="freeOn" class="a-f" style="max-width:260px;margin-top:10px"><label>Pedidos a partir de (R$)</label><input v-model.number="freeMin" type="number" min="0" step="10" class="a-in"></div>
@@ -32,6 +48,7 @@ import { admin } from '../../services/admin'
 const REG = { Sul: ['PR', 'RS', 'SC'], Sudeste: ['ES', 'MG', 'RJ', 'SP'], 'Centro-Oeste': ['DF', 'GO', 'MS', 'MT'], Nordeste: ['AL', 'BA', 'CE', 'MA', 'PB', 'PE', 'PI', 'RN', 'SE'], Norte: ['AC', 'AM', 'AP', 'PA', 'RO', 'RR', 'TO'] }
 const UFS = Object.values(REG).flat()
 const rows = reactive(Object.fromEntries(UFS.map(u => [u, { price: '', days: '' }])))
+const me = reactive({ from_cep: '', extra_days: 1, def_kg: 3, def_h: 20, def_w: 20, def_l: 30 })
 const freeOn = ref(false), freeMin = ref(500), busy = ref(false), toast = ref('')
 const bulk = reactive({ price: '', days: '', reg: '' })
 const flash = m => { toast.value = m; setTimeout(() => (toast.value = ''), 2400) }
@@ -42,6 +59,7 @@ async function save() {
     const set = UFS.filter(u => rows[u].price !== '' && rows[u].price != null && !isNaN(rows[u].price))
     if (set.length) await admin.saveRates(set.map(u => ({ uf: u, price: Number(rows[u].price), days: rows[u].days || null, active: true })))
     for (const u of UFS.filter(u => !set.includes(u))) await admin.deleteRate(u)
+    await admin.saveSetting('melhorenvio', { ...me, from_cep: String(me.from_cep || '').replace(/\D/g, '') })
     await admin.saveSetting('shipping', freeOn.value && freeMin.value > 0 ? { free_min: Number(freeMin.value) } : {})
     flash('Frete salvo')
   } catch (e) { flash('Erro: ' + e.message) }
@@ -50,6 +68,7 @@ async function save() {
 onMounted(async () => {
   try {
     for (const r of await admin.rates()) if (rows[r.uf]) Object.assign(rows[r.uf], { price: Number(r.price), days: r.days || '' })
+    Object.assign(me, await admin.setting('melhorenvio'))
     const s = await admin.setting('shipping'); if (s.free_min) { freeOn.value = true; freeMin.value = Number(s.free_min) }
   } catch {}
 })
@@ -61,4 +80,6 @@ onMounted(async () => {
 .sh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
 .sh-row{display:grid;grid-template-columns:40px 110px 1fr;gap:8px;align-items:center;padding:6px 8px;border-radius:10px;border:1px solid var(--a-line)}
 .sh-row.set{border-color:var(--a-g);background:rgba(0,168,89,.05)}.sh-row b{text-align:center}
+.mut{color:var(--a-ink2);font-size:.85rem;margin:4px 0 12px}.sub{margin:14px 0 8px;font-size:.85rem;font-weight:800}.dims4{grid-template-columns:repeat(4,1fr)!important}.a-sec h3{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+@media (max-width:640px){.dims4{grid-template-columns:1fr 1fr!important}}
 </style>

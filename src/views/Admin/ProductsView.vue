@@ -62,6 +62,14 @@
               <div class="a-f"><label>Estoque *</label><input v-model.number="f.stock" class="a-in" type="number" min="0" step="1" required></div>
             </div>
             <small class="mut">No PIX: {{ brl(Math.round((f.price || 0) * 95) / 100) }} (5% de desconto automático).</small>
+            <h4 class="dim-h">Embalagem para o frete (Melhor Envio)</h4>
+            <div class="a-grid2 dims">
+              <div class="a-f"><label>Peso (kg)</label><input v-model.number="f.weight_kg" class="a-in" type="number" min="0" step="0.01" placeholder="Ex.: 3,5"></div>
+              <div class="a-f"><label>Altura (cm)</label><input v-model.number="f.height_cm" class="a-in" type="number" min="0" step="0.5"></div>
+              <div class="a-f"><label>Largura (cm)</label><input v-model.number="f.width_cm" class="a-in" type="number" min="0" step="0.5"></div>
+              <div class="a-f"><label>Comprimento (cm)</label><input v-model.number="f.length_cm" class="a-in" type="number" min="0" step="0.5"></div>
+            </div>
+            <small class="mut">Medidas da peça já embalada. Em branco, o frete usa a embalagem padrão configurada em Frete.</small>
             <div class="row"><label class="a-chk"><span class="a-sw"><input v-model="f.featured" type="checkbox"><span></span></span>Destaque na home</label><label class="a-chk"><span class="a-sw"><input v-model="f.active" type="checkbox"><span></span></span>Visível na loja</label></div>
           </section>
 
@@ -101,8 +109,8 @@ const flash = (m, e) => { toast.value = m; toastErr.value = !!e; setTimeout(() =
 const load = async () => { loading.value = true; [all.value, cats.value, brands.value] = await Promise.all([admin.products(), admin.categories(), admin.brands()]); loading.value = false }
 const edit = (p) => {
   err.value = ''; slugTouched = !!p
-  f.value = p ? { id: p.id, name: p.name, slug: p.slug, sku: p.sku, oem_code: p.oem_code, category_id: p.category_id, brand_id: p.brand_id, condition: p.condition, description: p.description, price: Number(p.price), compare_at_price: p.compare_at_price != null ? Number(p.compare_at_price) : null, stock: p.stock, featured: p.featured, active: p.active, images: [...(p.images || [])], compatibilities: JSON.parse(JSON.stringify(p.compatibilities || [])) }
-    : { name: '', slug: '', sku: '', oem_code: '', category_id: null, brand_id: null, condition: 'usado', description: '', price: null, compare_at_price: null, stock: 1, featured: false, active: true, images: [], compatibilities: [] }
+  f.value = p ? { id: p.id, name: p.name, slug: p.slug, sku: p.sku, oem_code: p.oem_code, category_id: p.category_id, brand_id: p.brand_id, condition: p.condition, description: p.description, price: Number(p.price), compare_at_price: p.compare_at_price != null ? Number(p.compare_at_price) : null, stock: p.stock, weight_kg: p.weight_kg != null ? Number(p.weight_kg) : null, height_cm: p.height_cm != null ? Number(p.height_cm) : null, width_cm: p.width_cm != null ? Number(p.width_cm) : null, length_cm: p.length_cm != null ? Number(p.length_cm) : null, featured: p.featured, active: p.active, images: [...(p.images || [])], compatibilities: JSON.parse(JSON.stringify(p.compatibilities || [])) }
+    : { name: '', slug: '', sku: '', oem_code: '', category_id: null, brand_id: null, condition: 'usado', description: '', price: null, compare_at_price: null, stock: 1, weight_kg: null, height_cm: null, width_cm: null, length_cm: null, featured: false, active: true, images: [], compatibilities: [] }
   specs.value = Object.entries(p?.specs || { Garantia: '3 meses' }).map(([k, v]) => ({ k, v }))
 }
 const close = () => { f.value = null }
@@ -128,6 +136,7 @@ const save = async () => {
   if (f.value.compare_at_price && f.value.compare_at_price <= f.value.price) { err.value = 'O preço "de" precisa ser maior que o preço de venda.'; return }
   saving.value = true
   const row = { ...f.value, specs: Object.fromEntries(specs.value.filter(s => s.k.trim()).map(s => [s.k.trim(), s.v.trim()])), compatibilities: f.value.compatibilities.filter(c => c.marca || c.modelo), compare_at_price: f.value.compare_at_price || null }
+  for (const k of ['weight_kg', 'height_cm', 'width_cm', 'length_cm']) if (row[k] === '' || row[k] == null || isNaN(row[k])) row[k] = null
   if (!row.id) delete row.id
   try { await admin.saveProduct(row); flash('Produto salvo'); close(); load() }
   catch (x) { err.value = /duplicate|unique/.test(x.message) ? 'Já existe um produto com esse endereço ou SKU.' : 'Erro ao salvar: ' + x.message }
@@ -154,4 +163,5 @@ onMounted(load)
 .cp{display:grid;grid-template-columns:1fr 1fr 1fr .8fr auto;gap:8px}.sp{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
 .err{background:#fdecec;color:#c62828;padding:10px 12px;border-radius:10px;font-weight:600;font-size:.86rem;margin:0}
 @media (max-width:720px){.cp{grid-template-columns:1fr 1fr}.cp .a-x{grid-column:2;justify-self:end}}
+.dim-h{margin:16px 0 8px;font-size:.85rem;font-weight:800}.dims{grid-template-columns:repeat(4,1fr)!important}@media (max-width:640px){.dims{grid-template-columns:1fr 1fr!important}}
 </style>

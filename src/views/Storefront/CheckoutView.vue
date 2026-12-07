@@ -59,6 +59,19 @@
               <div class="field"><label for="nb">Bairro</label><input id="nb" v-model="a.district" required></div>
               <div class="field"><label for="ct">Cidade</label><input id="ct" v-model="a.city" required></div>
             </div>
+            <div v-if="meBusy || meOpts.length || meMsg" class="me-box">
+              <h3>Opções de entrega</h3>
+              <p v-if="meBusy" class="me-wait"><span class="spin-g"></span>Calculando o frete para o seu CEP...</p>
+              <template v-else>
+                <label v-for="o in meOpts" :key="o.id" class="me-opt" :class="{ on: meSel === o.id }">
+                  <input v-model="meSel" type="radio" name="me" :value="o.id">
+                  <img v-if="o.logo" :src="o.logo" :alt="o.company" loading="lazy">
+                  <span class="me-n"><b>{{ o.company }} {{ o.name }}</b><small>Chega em até {{ o.days }} dia{{ o.days > 1 ? 's' : '' }} úte{{ o.days > 1 ? 'is' : 'il' }}</small></span>
+                  <strong>{{ meFree && o.id === meOpts[0].id ? 'Grátis' : brl(o.price) }}</strong>
+                </label>
+                <p v-if="meMsg" class="me-msg">{{ meMsg }}</p>
+              </template>
+            </div>
           </section>
 
           <section class="box blk">
@@ -86,8 +99,8 @@
           <div class="row"><span>Subtotal</span><span>{{ brl(cart.cartTotal) }}</span></div>
           <div v-if="disc" class="row g"><span>Desconto {{ pay === 'pix' ? 'PIX' : 'depósito' }}</span><span>− {{ brl(disc) }}</span></div>
           <div v-if="cpPct" class="row g"><span>Cupom {{ cpCode }} ({{ cpPct }}%)</span><span>− {{ brl(cpDisc) }}</span></div>
-          <div class="row"><span>Frete<small v-if="ship?.days" class="ship-d">{{ ship.days }}</small></span><span :class="{ 'ship-free': ship?.free }">{{ shipBusy ? 'Calculando...' : !a.state || a.state.length < 2 ? 'Informe o CEP' : ship ? (ship.free ? 'Grátis' : brl(shipVal)) : 'A combinar' }}</span></div>
-          <p v-if="freeMin && !ship?.free && freeMin > cart.cartTotal" class="ship-hint">🚚 Faltam <b>{{ brl(freeMin - cart.cartTotal) }}</b> para ganhar <b>frete grátis</b></p>
+          <div class="row"><span>Frete<small v-if="meOpt" class="ship-d">{{ meOpt.company }} {{ meOpt.name }} · {{ meOpt.days }} dia(s) úteis</small><small v-else-if="ship?.days" class="ship-d">{{ ship.days }}</small></span><span :class="{ 'ship-free': (meOpt && shipVal === 0) || ship?.free }">{{ meBusy || shipBusy ? 'Calculando...' : meOpt ? (shipVal === 0 ? 'Grátis' : brl(shipVal)) : !a.state || a.state.length < 2 ? 'Informe o CEP' : ship ? (ship.free ? 'Grátis' : brl(shipVal)) : 'A combinar' }}</span></div>
+          <p v-if="freeMin && freeMin > cart.cartTotal" class="ship-hint">🚚 Faltam <b>{{ brl(freeMin - cart.cartTotal) }}</b> para ganhar <b>frete grátis</b></p>
           <div class="tot"><span>Total</span><strong>{{ brl(cart.cartTotal - disc - cpDisc + shipVal) }}</strong></div>
           <div class="cpn">
             <template v-if="cpPct"><span class="cpn-ok">✓ Cupom {{ cpCode }} aplicado</span><button type="button" @click="removeCp">Remover</button></template>
@@ -106,7 +119,7 @@
 </template>
 
 <script setup>
-import { checkCoupon, quoteShipping, shippingInfo } from '../../services/supabase'
+import { checkCoupon, quoteShipping, shippingInfo, quoteMelhorEnvio } from '../../services/supabase'
 import { getSavedCoupon, saveCoupon } from '../../lib/coupon'
 import CardPayment from '../../components/checkout/CardPayment.vue'
 import { reactive, ref, computed, onMounted, watch } from 'vue'
@@ -132,7 +145,23 @@ const parc = ref(1)
 const maxParc = computed(() => installments(cart.cartTotal - cpDisc.value + shipVal.value).n)
 // frete pelo estado (o servidor recalcula ao criar o pedido)
 const ship = ref(null), shipBusy = ref(false), freeMin = ref(0)
-const shipVal = computed(() => ship.value?.price != null ? Number(ship.value.price) : 0)
+// Melhor Envio: opções reais por CEP; se falhar, usa a tabela por estado
+const meOpts = ref([]), meSel = ref(''), meQuote = ref(null), meBusy = ref(false), meMsg = ref('')
+const meOpt = computed(() => meOpts.value.find(o => o.id === meSel.value) || null)
+const meFree = computed(() => freeMin.value > 0 && cart.cartTotal >= freeMin.value)
+const shipVal = computed(() => meOpt.value ? (meFree.value && meOpt.value.id === meOpts.value[0]?.id ? 0 : Number(meOpt.value.price)) : ship.value?.price != null ? Number(ship.value.price) : 0)
+let meT
+watch(() => [String(a.cep || '').replace(/\D/g, ''), cart.items.map(i => i.slug + ':' + i.quantity).join(',')], ([cep]) => {
+  clearTimeout(meT)
+  if (cep.length !== 8 || !cart.items.length) { meOpts.value = []; meSel.value = ''; meQuote.value = null; meMsg.value = ''; return }
+  meT = setTimeout(async () => {
+    meBusy.value = true; meMsg.value = ''
+    const r = await quoteMelhorEnvio(cep, cart.items.map(i => ({ slug: i.slug, quantity: i.quantity })))
+    meBusy.value = false
+    if (r?.options?.length) { meOpts.value = r.options; meQuote.value = r.quote_id; if (!r.options.some(o => o.id === meSel.value)) meSel.value = r.options[0].id }
+    else { meOpts.value = []; meSel.value = ''; meQuote.value = null; meMsg.value = r?.error === 'Nenhuma transportadora atende este CEP' ? 'Nenhuma transportadora atende este CEP. Nossa equipe vai combinar a entrega com você.' : '' }
+  }, 300)
+})
 let shipT
 watch(() => [a.state, cart.cartTotal], () => {
   clearTimeout(shipT); const uf = String(a.state || '').trim().toUpperCase()
@@ -180,7 +209,7 @@ const valid = () => {
 }
 const submit = async () => {
   err.value = valid(); if (err.value) return
-  const ok = await orders.createOrder({ customer: { name: f.name, email: f.email, phone: f.phone, doc: f.doc }, address: { ...a }, items: cart.items.map(i => ({ product_id: i.id, quantity: i.quantity })), payment_method: pay.value, installments: pay.value === 'cartao' ? parc.value : 1, coupon: cpPct.value ? cpCode.value : null })
+  const ok = await orders.createOrder({ customer: { name: f.name, email: f.email, phone: f.phone, doc: f.doc }, address: { ...a }, items: cart.items.map(i => ({ product_id: i.id, quantity: i.quantity })), payment_method: pay.value, installments: pay.value === 'cartao' ? parc.value : 1, coupon: cpPct.value ? cpCode.value : null, quote_id: meOpt.value ? meQuote.value : null, service: meOpt.value ? meOpt.value.id : null })
   if (ok) { done.value = orders.lastOrder; scrollTo({ top: 0, behavior: 'smooth' }) } else err.value = orders.error
 }
 onMounted(() => { if (!cart.items.length) router.replace('/carrinho'); if (auth.user) { f.name = auth.user.full_name || ''; f.email = auth.user.email || '' } })
@@ -237,4 +266,14 @@ onMounted(() => { if (!cart.items.length) router.replace('/carrinho'); if (auth.
 .cpn-game{width:100%;font-size:.8rem;font-weight:700;color:var(--g-d);text-decoration:none}.cpn-game:hover{text-decoration:underline}
 .ship-d{display:block;font-size:.74rem;color:var(--ink-2);font-weight:500}.ship-free{color:var(--g-d);font-weight:800}
 .ship-hint{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:var(--g-bg);font-size:.8rem}
+.me-box{margin-top:18px;padding-top:16px;border-top:1px dashed var(--line)}
+.me-box h3{font-size:.95rem;font-weight:800;margin-bottom:10px}
+.me-opt{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;margin-bottom:8px;cursor:pointer;transition:border-color .2s,background .2s}
+.me-opt.on{border-color:var(--g);background:var(--g-bg)}.me-opt input{accent-color:var(--g)}
+.me-opt img{width:54px;height:24px;object-fit:contain}
+.me-n{flex:1;display:flex;flex-direction:column}.me-n small{color:var(--ink-2);font-size:.8rem}
+.me-opt strong{white-space:nowrap}
+.me-wait,.me-msg{font-size:.88rem;color:var(--ink-2);display:flex;align-items:center;gap:8px}
+.spin-g{width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--g);border-radius:50%;animation:spg .8s linear infinite}
+@keyframes spg{to{transform:rotate(360deg)}}
 </style>
