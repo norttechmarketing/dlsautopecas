@@ -10,6 +10,21 @@
         <div class="a-f"><label>CEP de origem (da loja) *</label><input v-model="me.from_cep" class="a-in" inputmode="numeric" placeholder="00000-000" maxlength="9"></div>
         <div class="a-f"><label>Dias extras de manuseio</label><input v-model.number="me.extra_days" class="a-in" type="number" min="0" step="1"></div>
       </div>
+      <h4 class="sub">Remetente (aparece na etiqueta)</h4>
+      <div class="a-grid3">
+        <div class="a-f"><label>Nome / Razão social *</label><input v-model="me.from_name" class="a-in" placeholder="DLS Auto Peças"></div>
+        <div class="a-f"><label>CNPJ ou CPF *</label><input v-model="me.from_doc" class="a-in" inputmode="numeric"></div>
+        <div class="a-f"><label>Inscrição estadual</label><input v-model="me.from_ie" class="a-in" inputmode="numeric"></div>
+        <div class="a-f"><label>Telefone *</label><input v-model="me.from_phone" class="a-in" inputmode="tel" placeholder="(47) 99999-7315"></div>
+        <div class="a-f"><label>E-mail</label><input v-model="me.from_email" class="a-in" type="email" placeholder="comerciodlsautopeca@gmail.com"></div>
+        <div class="a-f"><label>Agência (Jadlog/Loggi, se usar)</label><input v-model="me.agency" class="a-in" inputmode="numeric" placeholder="ID da agência no Melhor Envio"></div>
+        <div class="a-f"><label>Rua *</label><input v-model="me.from_street" class="a-in" placeholder="Rua São Paulo"></div>
+        <div class="a-f"><label>Número *</label><input v-model="me.from_number" class="a-in" placeholder="3339"></div>
+        <div class="a-f"><label>Complemento</label><input v-model="me.from_complement" class="a-in"></div>
+        <div class="a-f"><label>Bairro *</label><input v-model="me.from_district" class="a-in"></div>
+        <div class="a-f"><label>Cidade *</label><input v-model="me.from_city" class="a-in" placeholder="Joinville"></div>
+        <div class="a-f"><label>UF *</label><input v-model="me.from_state" class="a-in" maxlength="2" placeholder="SC"></div>
+      </div>
       <h4 class="sub">Embalagem padrão (produtos sem medidas cadastradas)</h4>
       <div class="a-grid3 dims4">
         <div class="a-f"><label>Peso (kg)</label><input v-model.number="me.def_kg" class="a-in" type="number" min="0" step="0.1"></div>
@@ -48,7 +63,7 @@ import { admin } from '../../services/admin'
 const REG = { Sul: ['PR', 'RS', 'SC'], Sudeste: ['ES', 'MG', 'RJ', 'SP'], 'Centro-Oeste': ['DF', 'GO', 'MS', 'MT'], Nordeste: ['AL', 'BA', 'CE', 'MA', 'PB', 'PE', 'PI', 'RN', 'SE'], Norte: ['AC', 'AM', 'AP', 'PA', 'RO', 'RR', 'TO'] }
 const UFS = Object.values(REG).flat()
 const rows = reactive(Object.fromEntries(UFS.map(u => [u, { price: '', days: '' }])))
-const me = reactive({ from_cep: '', extra_days: 1, def_kg: 3, def_h: 20, def_w: 20, def_l: 30 })
+const me = reactive({ from_cep: '', extra_days: 1, def_kg: 3, def_h: 20, def_w: 20, def_l: 30, from_name: 'DLS Auto Peças', from_doc: '', from_ie: '', from_phone: '47999997315', from_email: 'comerciodlsautopeca@gmail.com', agency: '', from_street: 'Rua São Paulo', from_number: '3339', from_complement: '', from_district: '', from_city: 'Joinville', from_state: 'SC' })
 const freeOn = ref(false), freeMin = ref(500), busy = ref(false), toast = ref('')
 const bulk = reactive({ price: '', days: '', reg: '' })
 const flash = m => { toast.value = m; setTimeout(() => (toast.value = ''), 2400) }

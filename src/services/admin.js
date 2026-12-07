@@ -33,6 +33,12 @@ export const admin = {
   deleteRate: uf => supabase.from('shipping_rates').delete().eq('uf', uf).then(must),
   setting: key => supabase.from('store_settings').select('value').eq('key', key).maybeSingle().then(r => (r.data?.value || {})),
   saveSetting: (key, value) => supabase.from('store_settings').upsert({ key, value }).then(must),
+  saveOrderFields: (id, patch) => supabase.from('orders').update(patch).eq('id', id).then(must),
+  async sendToMelhorEnvio(order_id, force = false) {
+    const { data, error } = await supabase.functions.invoke('melhorenvio-cart', { body: { order_id, force } })
+    if (error) { let m = ''; try { m = (await error.context.json()).error } catch {} ; throw new Error(m || 'Falha ao enviar ao Melhor Envio') }
+    return data
+  },
   deleteBanner: id => supabase.from('banners').delete().eq('id', id).then(must),
   async upload(file, folder = 'produtos') {
     const ext = (file.name.split('.').pop() || 'jpg').toLowerCase()

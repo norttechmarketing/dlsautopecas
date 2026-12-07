@@ -45,6 +45,18 @@
             <h3>Entrega</h3>
             <p>{{ sel.shipping_address?.street }}, {{ sel.shipping_address?.number }}<template v-if="sel.shipping_address?.complement"> - {{ sel.shipping_address.complement }}</template><br>{{ sel.shipping_address?.district }} - {{ sel.shipping_address?.city }}/{{ sel.shipping_address?.state }}<br>CEP {{ sel.shipping_address?.cep }}</p>
           </div>
+          <div class="a-card a-sec">
+            <h3>Melhor Envio</h3>
+            <p v-if="sel.shipping_service" class="mut">{{ sel.shipping_service.company }} {{ sel.shipping_service.name }} · frete pago {{ brl(sel.shipping) }} · {{ sel.shipping_service.days }} dia(s) úteis</p>
+            <p v-else class="mut">{{ sel.shipping_note || 'Sem transportadora escolhida no checkout.' }}</p>
+            <div class="a-f"><label>Chave da NF-e (44 dígitos, opcional)</label><input v-model="sel.invoice_key" class="a-in" inputmode="numeric" maxlength="54" placeholder="Sem NF: vai como declaração de conteúdo" @change="saveInv"></div>
+            <p v-if="sel.me_cart_id" class="me-ok">✓ Nos envios pendentes do Melhor Envio<template v-if="sel.me_protocol"> · protocolo {{ sel.me_protocol }}</template></p>
+            <p v-else-if="sel.me_error" class="me-err">{{ sel.me_error }}</p>
+            <div class="me-act">
+              <button class="a-btn" :class="sel.me_cart_id ? 'sec' : 'pri'" :disabled="meBusy || !sel.shipping_service" @click="sendME">{{ meBusy ? 'Enviando...' : sel.me_cart_id ? 'Enviar de novo' : 'Enviar ao Melhor Envio' }}</button>
+              <a href="https://melhorenvio.com.br/painel/gerenciar/pendentes" target="_blank" rel="noopener" class="a-btn sec">Abrir envios pendentes</a>
+            </div>
+          </div>
         </div>
       </aside>
     </template>
@@ -72,6 +84,17 @@ const setStatus = async k => {
   try { await admin.setOrderStatus(sel.value.id, k); sel.value.status = k; flash('Status atualizado') } catch { flash('Não foi possível atualizar', 1) }
   saving.value = false
 }
+const meBusy = ref(false)
+const saveInv = async () => { try { await admin.saveOrderFields(sel.value.id, { invoice_key: String(sel.value.invoice_key || '').replace(/\D/g, '') || null }); flash('Chave da NF salva') } catch { flash('Não foi possível salvar a NF', 1) } }
+const sendME = async () => {
+  meBusy.value = true
+  try {
+    const r = await admin.sendToMelhorEnvio(sel.value.id, !!sel.value.me_cart_id)
+    sel.value.me_cart_id = String(r.cart_id); sel.value.me_protocol = r.protocol || sel.value.me_protocol; sel.value.me_error = null
+    flash(r.already ? 'Este pedido já está no Melhor Envio' : 'Enviado ao Melhor Envio')
+  } catch (e) { sel.value.me_error = e.message; flash(e.message, 1) }
+  meBusy.value = false
+}
 const load = async () => { loading.value = true; try { all.value = await admin.orders() } finally { loading.value = false } if (route.query.id) sel.value = all.value.find(o => String(o.id) === String(route.query.id)) || null }
 onMounted(load)
 </script>
@@ -86,4 +109,6 @@ onMounted(load)
 .it{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding-bottom:10px;border-bottom:1px solid var(--a-line)}.it small{display:block}
 .tot{display:flex;justify-content:space-between;font-size:.9rem;color:var(--a-ink2)}.tot.g{color:var(--a-gd);font-weight:700}.tot.big{font-size:1.1rem;color:var(--a-ink);font-weight:800}
 p{margin:0;line-height:1.6;font-size:.9rem}
+.mut{color:var(--a-ink2);font-size:.85rem;margin:0 0 10px}.me-ok{color:var(--a-gd);font-weight:700;font-size:.88rem;margin:6px 0 10px}
+.me-err{background:#fdecec;color:#b42318;padding:8px 10px;border-radius:10px;font-size:.84rem;margin:6px 0 10px}.me-act{display:flex;gap:8px;flex-wrap:wrap}
 </style>
