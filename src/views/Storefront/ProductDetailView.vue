@@ -7,7 +7,7 @@
       <div class="pdp-grid">
         <!-- Galeria -->
         <section class="gal">
-          <div class="gal-main box" @mousemove="zoomAt" @mouseleave="zoom = false" @mouseenter="zoom = !!active">
+          <div class="gal-main box" @mousemove="zoomAt" @mouseleave="zoom = false" @mouseenter="zoom = canZoom && !!active">
             <img v-if="active" :src="active" :alt="p.name" :style="zoom ? `transform:scale(1.9);transform-origin:${zx}% ${zy}%` : ''">
             <div v-else class="pc-ph"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="24" cy="24" r="9"/><path d="M24 6v6M24 36v6M6 24h6M36 24h6"/></svg><span>Foto em breve</span></div>
             <span v-if="discount" class="pc-badge off">-{{ discount }}%</span>
@@ -104,7 +104,9 @@ const specRows = computed(() => ({ Marca: p.value.brand_name || '-', SKU: p.valu
 const wa = computed(() => p.value && waLink([`Olá, DLS Auto Peças! 👋`, `Vi esta peça no site e quero confirmar se serve no meu veículo:`, '', `*${p.value.name}*`, `SKU ${p.value.sku || '-'}${p.value.oem_code ? ' · OEM ' + p.value.oem_code : ''}`, myVehicle.value ? `Meu veículo: ${vLabel(myVehicle.value)}` : 'Meu veículo (marca/modelo/ano): ', '', location.href].filter(Boolean).join('\n')))
 const inst = computed(() => installments(p.value?.price || 0))
 const fit = computed(() => fits(p.value, myVehicle.value))
-const zoomAt = e => { const r = e.currentTarget.getBoundingClientRect(); zx.value = (e.clientX - r.left) / r.width * 100; zy.value = (e.clientY - r.top) / r.height * 100 }
+// zoom só com mouse de verdade: no celular o toque ativava o zoom e a foto ficava cortada
+const canZoom = typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches
+const zoomAt = e => { if (!canZoom) return; const r = e.currentTarget.getBoundingClientRect(); zx.value = (e.clientX - r.left) / r.width * 100; zy.value = (e.clientY - r.top) / r.height * 100 }
 const add = () => cart.addItem(cartItem(p.value, qty.value))
 const buyNow = () => { add(); cart.closeCart(); router.push('/checkout') }
 const cep = async () => {
@@ -127,7 +129,7 @@ watch(() => route.params.slug, s => s && load(), { immediate: true })
 
 <style scoped>
 .pdp{padding-bottom:60px}
-.pdp-grid{display:grid;grid-template-columns:1.05fr 1fr;gap:34px;align-items:start}
+.pdp-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:34px;align-items:start}
 .gal{position:sticky;top:120px}
 .gal-main{position:relative;aspect-ratio:1;overflow:hidden;display:grid;place-items:center;cursor:zoom-in;background:linear-gradient(160deg,#f7f9fa,#eef1f4)}
 .gal-main img{width:100%;height:100%;object-fit:contain;padding:24px;transition:transform .25s ease-out}
@@ -175,7 +177,7 @@ watch(() => route.params.slug, s => s && load(), { immediate: true })
 .desc{white-space:pre-line;color:var(--ink);line-height:1.7}.muted{color:var(--ink-2)}
 .sticky-buy{display:none}
 @media (max-width:900px){
-  .pdp-grid{grid-template-columns:1fr;gap:18px}.gal{position:static}
+  .pdp-grid{grid-template-columns:minmax(0,1fr);gap:18px}.gal{position:static}
   .sticky-buy{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:150;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);box-shadow:0 -10px 30px -10px rgba(0,0,0,.2)}
   .sticky-buy small{display:block;color:var(--ink-2);font-size:.75rem}.sticky-buy strong{font-size:1.3rem;color:var(--ink)}
   .sticky-buy .btn{flex:1;max-width:220px}
