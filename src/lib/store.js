@@ -7,7 +7,7 @@ export const STORE = {
   instagram: 'https://www.instagram.com/dls_autopecas/',
   facebook: 'https://www.facebook.com/people/dls-auto-pe%C3%A7as/61568975219116/',
   pixDiscount: 0.05,
-  maxInstallments: 10, // parcelas sem juros no cartão (taxa do Asaas fica com a loja)
+  maxInstallments: 3, // parcelas sem juros no cartão (máximo combinado com a loja)
   minInstallment: 50, // valor mínimo de cada parcela (R$)
   warrantyMonths: 3,
   address: 'Rua São Paulo, 3339 - Joinville - SC'

@@ -24,6 +24,10 @@ export const admin = {
   deleteProduct: id => supabase.from('products').delete().eq('id', id).then(must),
   categories: () => supabase.from('categories').select('*').order('sort').then(must),
   brands: () => supabase.from('brands').select('*').order('name').then(must),
+  addCategory: name => {
+    const slug = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+    return supabase.from('categories').insert({ name, slug, sort: 999 }).select().single().then(must)
+  },
   addBrand: name => supabase.from('brands').insert({ name }).select().single().then(must),
   banners: () => supabase.from('banners').select('*').order('sort').then(must),
   saveBanner: ({ id, created_at, ...data }) => (id ? supabase.from('banners').update(data).eq('id', id) : supabase.from('banners').insert(data)).select().single().then(must),

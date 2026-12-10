@@ -46,7 +46,7 @@
             <div class="a-grid2">
               <div class="a-f"><label>SKU</label><input v-model="f.sku" class="a-in"></div>
               <div class="a-f"><label>Código OEM</label><input v-model="f.oem_code" class="a-in"></div>
-              <div class="a-f"><label>Categoria</label><select v-model="f.category_id" class="a-sel"><option :value="null">-</option><option v-for="c in cats" :key="c.id" :value="c.id">{{ c.name }}</option></select></div>
+              <div class="a-f"><label>Categoria</label><select v-model="f.category_id" class="a-sel" @change="newCat"><option :value="null">-</option><option v-for="c in cats" :key="c.id" :value="c.id">{{ c.name }}</option><option value="__new">+ Nova categoria</option></select></div>
               <div class="a-f"><label>Marca</label><select v-model="f.brand_id" class="a-sel" @change="newBrand"><option :value="null">-</option><option v-for="b in brands" :key="b.id" :value="b.id">{{ b.name }}</option><option value="__new">+ Nova marca</option></select></div>
               <div class="a-f"><label>Condição</label><select v-model="f.condition" class="a-sel"><option value="usado">Usado</option><option value="recondicionado">Recondicionado</option><option value="novo">Novo</option></select></div>
               <div class="a-f"><label>Endereço na loja</label><input v-model="f.slug" class="a-in" required pattern="[a-z0-9-]+"></div>
@@ -115,6 +115,11 @@ const edit = (p) => {
 }
 const close = () => { f.value = null }
 const autoSlug = () => { if (!f.value.id && !slugTouched) f.value.slug = slugify(f.value.name) }
+const newCat = async () => {
+  if (f.value.category_id !== '__new') return
+  const name = prompt('Nome da nova categoria'); if (!name?.trim()) { f.value.category_id = null; return }
+  try { const c = await admin.addCategory(name.trim()); cats.value.push(c); f.value.category_id = c.id } catch (x) { f.value.category_id = null; flash(/duplicate|unique/.test(x.message) ? 'Essa categoria já existe' : 'Não foi possível criar a categoria: ' + x.message, 1) }
+}
 const newBrand = async () => {
   if (f.value.brand_id !== '__new') return
   const name = prompt('Nome da nova marca'); if (!name?.trim()) { f.value.brand_id = null; return }
@@ -122,8 +127,23 @@ const newBrand = async () => {
 }
 const shrink = file => new Promise(res => {
   const img = new Image(); img.onload = () => {
-    const s = Math.min(1, 1200 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s)
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); c.toBlob(b => res(new File([b], file.name.replace(/\.\w+$/, '') + '.webp', { type: 'image/webp' })), 'image/webp', 0.85); URL.revokeObjectURL(img.src)
+    // Recorta as bordas vazias (fundo da cor do canto) para a peça ficar centralizada
+    const t = document.createElement('canvas'); t.width = img.width; t.height = img.height
+    const tx = t.getContext('2d'); tx.drawImage(img, 0, 0)
+    let box = { x: 0, y: 0, w: img.width, h: img.height }
+    try {
+      const d = tx.getImageData(0, 0, img.width, img.height).data, W = img.width, H = img.height
+      const bg = [d[0], d[1], d[2]], far = i => Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]) > 60
+      let x0 = W, y0 = H, x1 = -1, y1 = -1
+      for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (far((y * W + x) * 4)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
+      if (x1 > x0 && y1 > y0 && (x1 - x0) * (y1 - y0) > W * H * 0.04) {
+        const m = Math.round(Math.max(x1 - x0, y1 - y0) * 0.06)
+        x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(W - 1, x1 + m); y1 = Math.min(H - 1, y1 + m)
+        box = { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }
+      }
+    } catch {}
+    const s = Math.min(1, 1200 / Math.max(box.w, box.h)), c = document.createElement('canvas'); c.width = Math.round(box.w * s); c.height = Math.round(box.h * s)
+    c.getContext('2d').drawImage(t, box.x, box.y, box.w, box.h, 0, 0, c.width, c.height); c.toBlob(b => res(new File([b], file.name.replace(/\.\w+$/, '') + '.webp', { type: 'image/webp' })), 'image/webp', 0.85); URL.revokeObjectURL(img.src)
   }; img.onerror = () => res(file); img.src = URL.createObjectURL(file)
 })
 const upload = async e => {
