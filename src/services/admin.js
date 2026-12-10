@@ -16,7 +16,11 @@ export const admin = {
   orders: (status) => { let q = supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(500); if (status) q = q.eq('status', status); return q.then(must) },
   setOrderStatus: (id, status) => supabase.from('orders').update({ status }).eq('id', id).then(must),
   products: () => supabase.from('products').select('*, brand:brands(id,name), category:categories(id,name,slug)').order('created_at', { ascending: false }).then(must),
-  saveProduct: (row) => (row.id ? supabase.from('products').update(row).eq('id', row.id) : supabase.from('products').insert(row)).select().single().then(must),
+  saveProduct: (row) => {
+    // id é gerado pelo banco: nunca enviar no corpo (update/insert)
+    const { id, created_at, ...data } = row
+    return (id ? supabase.from('products').update(data).eq('id', id) : supabase.from('products').insert(data)).select().single().then(must)
+  },
   deleteProduct: id => supabase.from('products').delete().eq('id', id).then(must),
   categories: () => supabase.from('categories').select('*').order('sort').then(must),
   brands: () => supabase.from('brands').select('*').order('name').then(must),
