@@ -296,7 +296,7 @@ onMounted(async () => {
   faqSchema(); listTestimonials().then(r => (reviews.value = r))
   t = setInterval(() => { if (!pause.value && !document.hidden) go(cur.value + 1) }, DUR)
   try {
-    const [f, l, c, bn, bs] = await Promise.all([listProducts({ featured: 1 }), listProducts({ sort: 'newest' }), listCategories(), listBanners(), listBestSellers(10)])
+    const [f, l, c, bn, bs] = await Promise.all([listProducts({ featured: 1 }).catch(() => ({ results: [] })), listProducts({ sort: 'newest' }).catch(() => ({ results: [] })), listCategories(), listBanners(), listBestSellers(10).catch(() => [])])
     dbBanners.value = bn
     // mais vendidos reais; completa com destaques/novidades enquanto houver poucas vendas
     realTop.value = bs.length >= 5

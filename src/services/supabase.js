@@ -5,12 +5,25 @@ const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_KEY
 if (!url || !key) console.error('Configure VITE_SUPABASE_URL e VITE_SUPABASE_KEY no .env')
 
-// Se o Supabase ficar inacessível (ex.: pré-visualização sem rede), cai rápido para os dados de demonstração
-// O modo offline vale SÓ para leituras (vitrine) e expira em 30s; pedidos, login e pagamentos sempre vão ao servidor.
+// Dados de demonstração SÓ no ambiente de desenvolvimento. Em produção, a vitrine nunca mostra produtos de teste:
+// se a leitura demorar, tenta de novo e, se ainda falhar, usa a última resposta boa guardada no navegador.
+const DEV = import.meta.env.DEV
 let offlineAt = 0
-const isOffline = () => Date.now() - offlineAt < 30000
+const isOffline = () => DEV && Date.now() - offlineAt < 30000
 const netFetch = (u, o = {}) => fetch(u, { ...o, signal: o.signal || AbortSignal.timeout(20000) })
-const fast = q => isOffline() ? Promise.reject(new Error('offline')) : Promise.race([q, new Promise((_, r) => setTimeout(() => { offlineAt = Date.now(); r(new Error('offline')) }, 8000))])
+const timeout = (q, ms) => Promise.race([q, new Promise((_, r) => setTimeout(() => r(new Error('timeout')), ms))])
+const fast = async (q, retry) => {
+  if (isOffline()) throw new Error('offline')
+  try { const res = await timeout(q, DEV ? 8000 : 12000); if (res?.error && retry) throw res.error; return res }
+  catch (e) {
+    if (DEV) { offlineAt = Date.now(); throw e }
+    if (!retry) throw e
+    return timeout(retry(), 15000) // segunda tentativa com uma consulta nova
+  }
+}
+const CK = 'dls_cache_v1:'
+const remember = (k, v) => { try { localStorage.setItem(CK + k, JSON.stringify(v)) } catch {} return v }
+const recall = k => { try { const v = localStorage.getItem(CK + k); return v ? JSON.parse(v) : null } catch { return null } }
 export const supabase = createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true }, global: { fetch: netFetch } })
 
 const PAGE = 12
@@ -36,10 +49,17 @@ export function normalizeProduct(p) {
 
 export async function listProducts(params = {}) {
   const page = Math.max(1, Number(params.page) || 1)
+  const k = 'list:' + JSON.stringify({ ...params, page })
   if (isOffline()) return demoList(params, page)
-  try { return await liveList(params, page) } catch { return demoList(params, page) }
+  try { return remember(k, await liveList(params, page)) }
+  catch (e) {
+    if (DEV) return demoList(params, page)
+    const c = recall(k); if (c) return c
+    throw e
+  }
 }
 async function liveList(params, page) {
+  const build = async () => {
   let q = supabase.from('products').select(SELECT, { count: 'exact' }).eq('active', true)
   if (params.search) q = q.textSearch('search', String(params.search).trim().split(/\s+/).map(w => w + ':*').join(' & '), { config: 'portuguese' })
   if (params.category && !isOffline()) q = q.in('category_id', await idsBySlug('categories', 'slug', params.category))
@@ -48,10 +68,10 @@ async function liveList(params, page) {
   if (params.maker && params.model) { const { data: ids } = await fast(supabase.rpc('vehicle_product_ids', { p_marca: params.maker, p_modelo: params.model, p_ano: Number(params.year) || null })); q = q.in('id', (ids || []).concat(-1)) }
   else if (params.maker) q = q.contains('compatibilities', [{ marca: params.maker }])
   const sort = { price_asc: ['price', true], price_desc: ['price', false], newest: ['created_at', false] }[params.sort] || ['featured', false]
-  q = q.order(sort[0], { ascending: sort[1] }).order('id', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1)
-  let data, count, error
-  try { ({ data, count, error } = await fast(q)) } catch (e) { error = e }
-  if (error) return demoList(params, page)
+  return q.order(sort[0], { ascending: sort[1] }).order('id', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1)
+  }
+  const { data, count, error } = await fast(await build(), async () => await build())
+  if (error) throw error
   return { results: data.map(normalizeProduct), count: count || 0, pages: Math.max(1, Math.ceil((count || 0) / PAGE)) }
 }
 
@@ -63,18 +83,25 @@ async function idsBySlug(table, col, csv) {
 
 export async function getProduct(idOrSlug) {
   const col = /^\d+$/.test(String(idOrSlug)) ? 'id' : 'slug'
+  const q = () => supabase.from('products').select(SELECT).eq(col, idOrSlug).maybeSingle()
   try {
-    const { data, error } = await fast(supabase.from('products').select(SELECT).eq(col, idOrSlug).maybeSingle())
+    const { data, error } = await fast(q(), q)
     if (error) throw error
-    return normalizeProduct(data)
-  } catch { return normalizeProduct(DEMO.products.find(p => String(p[col]) === String(idOrSlug))) }
+    return normalizeProduct(remember('p:' + idOrSlug, data))
+  } catch (e) {
+    if (DEV) return normalizeProduct(DEMO.products.find(p => String(p[col]) === String(idOrSlug)))
+    const c = recall('p:' + idOrSlug); if (c) return normalizeProduct(c)
+    throw e
+  }
 }
 
 export async function listCategories() {
-  try { const { data, error } = await fast(supabase.from('categories').select('id, name, slug, icon').order('sort')); if (error) throw error; return data } catch { return DEMO.categories }
+  const q = () => supabase.from('categories').select('id, name, slug, icon').order('sort')
+  try { const { data, error } = await fast(q(), q); if (error) throw error; return remember('cats', data) } catch { return DEV ? DEMO.categories : recall('cats') || [] }
 }
 export async function listBrands() {
-  try { const { data, error } = await fast(supabase.from('brands').select('id, name').order('name')); if (error) throw error; return data } catch { return DEMO.brands }
+  const q = () => supabase.from('brands').select('id, name').order('name')
+  try { const { data, error } = await fast(q(), q); if (error) throw error; return remember('brands', data) } catch { return DEV ? DEMO.brands : recall('brands') || [] }
 }
 
 export async function listTestimonials() {
@@ -102,8 +129,10 @@ function demoList(params, page) {
 
 // montadoras, modelos e faixas de ano que existem no catálogo (para a busca por veículo)
 export async function vehicleOptions() {
-  try { const { data, error } = await fast(supabase.rpc('vehicle_options')); if (error) throw error; return data || [] }
+  const q = () => supabase.rpc('vehicle_options')
+  try { const { data, error } = await fast(q(), q); if (error) throw error; return remember('veh', data || []) }
   catch {
+    if (!DEV) return recall('veh') || []
     return DEMO.products.flatMap(p => p.compatibilities || []).map(c => { const [a, b] = String(c.anos || '').split('-'); return { marca: c.marca, modelo: c.modelo, ano_ini: +a || null, ano_fim: +(b || a) || null } })
   }
 }
